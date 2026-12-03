@@ -275,7 +275,7 @@ function PostDetailContent({ id }: { id?: string }) {
                       p ? { ...p, isLiked: next, likeCount: Math.max(0, p.likeCount + (next ? 1 : -1)) } : p
                     );
                     try {
-                      await LiveApi.togglePostLike(post.id);
+                      await LiveApi.setPostLike(post.id, next);
                     } catch {
                       setPost((p) => p ? { ...p, isLiked: post.isLiked, likeCount: post.likeCount } : p);
                       showToast('Could not update like. Please try again.', 'error');
@@ -311,7 +311,7 @@ function PostDetailContent({ id }: { id?: string }) {
                     const next = !post.isSaved;
                     setPost((p) => (p ? { ...p, isSaved: next } : p));
                     try {
-                      await LiveApi.togglePostSave(post.id);
+                      await LiveApi.setPostSave(post.id, next);
                     } catch {
                       setPost((p) => p ? { ...p, isSaved: post.isSaved } : p);
                       showToast('Could not update bookmark. Please try again.', 'error');

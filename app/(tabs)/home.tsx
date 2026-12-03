@@ -188,7 +188,7 @@ function DiscoverHomeContent() {
       )
     );
     try {
-      await LiveApi.togglePostLike(post.id);
+      await LiveApi.setPostLike(post.id, nextLiked);
     } catch {
       setPosts((prev) => prev.map((p) => p.id === post.id ? { ...p, isLiked: post.isLiked, likeCount: post.likeCount } : p));
       showToast('Could not update like. Please try again.', 'error');
@@ -206,7 +206,7 @@ function DiscoverHomeContent() {
       prev.map((p) => (p.id === post.id ? { ...p, isSaved: nextSaved } : p))
     );
     try {
-      await LiveApi.togglePostSave(post.id);
+      await LiveApi.setPostSave(post.id, nextSaved);
       showToast(nextSaved ? 'Saved to bookmarks.' : 'Removed from bookmarks.', 'info');
     } catch {
       setPosts((prev) => prev.map((p) => p.id === post.id ? { ...p, isSaved: post.isSaved } : p));

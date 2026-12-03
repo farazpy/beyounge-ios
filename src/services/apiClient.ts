@@ -390,9 +390,23 @@ export const LiveApi = {
     });
   },
 
+  async setPostLike(id: string, liked: boolean): Promise<{ liked: boolean }> {
+    return authFetch<{ liked: boolean }>(`/v1/posts/${encodeURIComponent(id)}/like`, {
+      method: 'PUT',
+      body: JSON.stringify({ liked }),
+    });
+  },
+
   async togglePostSave(id: string): Promise<{ saved: boolean }> {
     return authFetch<{ saved: boolean }>(`/v1/posts/${encodeURIComponent(id)}/save`, {
       method: 'POST',
+    });
+  },
+
+  async setPostSave(id: string, saved: boolean): Promise<{ saved: boolean }> {
+    return authFetch<{ saved: boolean }>(`/v1/posts/${encodeURIComponent(id)}/save`, {
+      method: 'PUT',
+      body: JSON.stringify({ saved }),
     });
   },
 

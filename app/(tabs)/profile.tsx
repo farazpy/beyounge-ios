@@ -611,7 +611,7 @@ function ProfileScreenContent() {
                         if (unsavePending.current.has(key)) return;
                         unsavePending.current.add(key);
                         try {
-                          await LiveApi.togglePostSave(p.id);
+                          await LiveApi.setPostSave(p.id, false);
                           setSavedPosts((prev) => prev.filter((x) => x.id !== p.id));
                           showToast('Removed from Saved', 'info');
                         } catch {

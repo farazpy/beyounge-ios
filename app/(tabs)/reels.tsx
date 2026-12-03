@@ -106,7 +106,7 @@ function ReelsContent() {
       )
     );
     try {
-      await LiveApi.togglePostLike(post.id);
+      await LiveApi.setPostLike(post.id, next);
     } catch {
       setReels((prev) => prev.map((r) => r.id === post.id ? { ...r, isLiked: post.isLiked, likeCount: post.likeCount } : r));
       showToast('Could not update like. Please try again.', 'error');
@@ -122,7 +122,7 @@ function ReelsContent() {
     const next = !post.isSaved;
     setReels((prev) => prev.map((r) => (r.id === post.id ? { ...r, isSaved: next } : r)));
     try {
-      await LiveApi.togglePostSave(post.id);
+      await LiveApi.setPostSave(post.id, next);
     } catch {
       setReels((prev) => prev.map((r) => r.id === post.id ? { ...r, isSaved: post.isSaved } : r));
       showToast('Could not update bookmark. Please try again.', 'error');
