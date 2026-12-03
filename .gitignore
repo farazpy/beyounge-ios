@@ -6,6 +6,7 @@ node_modules/
 # Expo
 .expo/
 dist/
+.expo-export-check/
 web-build/
 expo-env.d.ts
 
@@ -25,13 +26,20 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+/*-start.log
+/*-error.log
 
 # macOS
 .DS_Store
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
+GoogleService-Info.plist
+backend/node_modules/
+backend/.env
 
 # typescript
 *.tsbuildinfo
