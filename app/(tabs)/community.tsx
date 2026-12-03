@@ -36,6 +36,8 @@ export default function CommunityScreen() {
 function CommunityContent() {
   const { colors } = useTheme();
   const { user, profile } = useAuth();
+  const userId = user?.uid;
+  const profileUid = profile?.uid;
   const { showToast } = useToast();
   const router = useRouter();
 
@@ -56,6 +58,7 @@ function CommunityContent() {
   const [selectedSort, setSelectedSort] = useState<CommunitySort>('SCORE');
   const [offset, setOffset] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const [hasMore, setHasMore] = useState(true);
 
   const [loading, setLoading] = useState(true);
@@ -64,7 +67,7 @@ function CommunityContent() {
 
   const load = useCallback(
     async (isRefresh = false) => {
-      if (!user || !profile?.uid) return;
+      if (!userId || !profileUid) return;
       const version = ++loadVersion.current;
       const followingVersion = followRevision.current;
       if (isRefresh) setRefreshing(true);
@@ -72,7 +75,7 @@ function CommunityContent() {
       try {
         const [data, myFollowing] = await Promise.all([
           withReadTimeout(LiveApi.getCommunityOverview(0)),
-          withReadTimeout(LiveApi.getFollowing(profile.uid)).then((value) => ({ value })).catch(() => null),
+          withReadTimeout(LiveApi.getFollowing(profileUid)).then((value) => ({ value })).catch(() => null),
         ]);
         if (version !== loadVersion.current) return;
         setTopUsers(data.topUsers);
@@ -86,27 +89,31 @@ function CommunityContent() {
         else if (!myFollowing) showToast('Could not refresh following status.', 'error');
         setOffset(data.members.length);
         setHasMore(data.members.length >= 20);
+        setLoadMoreError(false);
       } catch (err) {
         if (version === loadVersion.current) setErrorMsg(err instanceof Error ? err.message : 'Unable to load Community');
       } finally {
         if (version === loadVersion.current) { setLoading(false); setRefreshing(false); }
       }
     },
-    [user?.uid, profile?.uid]
+    [userId, profileUid, showToast]
   );
 
   useEffect(() => {
-    if (user) {
+    if (userId) {
+      // The async request owns loading/error state for this screen.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       void load();
     }
     return () => { loadVersion.current += 1; };
-  }, [user, load]);
+  }, [userId, load]);
 
   const handleLoadMore = async () => {
     if (morePending.current || !hasMore) return;
     morePending.current = true;
     const version = loadVersion.current;
     setLoadingMore(true);
+    setLoadMoreError(false);
     try {
       const next = await withReadTimeout(LiveApi.getCommunityOverview(offset));
       if (version !== loadVersion.current) return;
@@ -121,7 +128,7 @@ function CommunityContent() {
         if (next.members.length < 20) setHasMore(false);
       }
     } catch {
-      if (version === loadVersion.current) showToast('Unable to load more members. Please try again.', 'error');
+      if (version === loadVersion.current) setLoadMoreError(true);
     } finally {
       morePending.current = false;
       setLoadingMore(false);
@@ -489,8 +496,25 @@ function CommunityContent() {
                 })
               )}
 
-              {hasMore && (
+              {loadMoreError && (
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry loading more members"
+                  accessibilityState={{ disabled: loadingMore, busy: loadingMore }}
+                  onPress={handleLoadMore}
+                  disabled={loadingMore}
+                  style={{ minHeight: 44, paddingTop: 14, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={{ color: Palette.red, fontWeight: '700', fontSize: 13 }}>
+                    {loadingMore ? 'Retrying members…' : 'Could not load more members. Tap to retry.'}
+                  </Text>
+                </Pressable>
+              )}
+              {hasMore && !loadMoreError && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={loadingMore ? 'Loading more members' : 'Load more members'}
+                  accessibilityState={{ disabled: loadingMore, busy: loadingMore }}
                   onPress={handleLoadMore}
                   disabled={loadingMore}
                   style={{ paddingTop: 14, alignItems: 'center' }}
