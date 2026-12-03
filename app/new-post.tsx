@@ -29,6 +29,13 @@ type ComposerMode = 'post' | 'reel' | 'story';
 
 export default function NewPostScreen() {
   const params = useLocalSearchParams<{ mode?: ComposerMode; draftId?: string }>();
+  const { user } = useAuth();
+  const key = `${user?.uid || 'signed-out'}:${params.mode || 'post'}:${params.draftId || 'new'}`;
+  return <NewPostContent key={key} />;
+}
+
+function NewPostContent() {
+  const params = useLocalSearchParams<{ mode?: ComposerMode; draftId?: string }>();
   const { user, profile } = useAuth();
   const { colors } = useTheme();
   const { showToast } = useToast();
