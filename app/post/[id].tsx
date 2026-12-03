@@ -28,6 +28,7 @@ import { DumbbellLoadingIndicator } from '../../src/components/DumbbellLoadingIn
 import { ExpoVideoPlayer } from '../../src/components/ExpoVideoPlayer';
 import { PostShareBottomSheet } from '../../src/components/PostShareBottomSheet';
 import { withReadTimeout } from '../../src/utils/withReadTimeout';
+import { clearPendingRequestId, getPendingRequestId, PendingRequest } from '../../src/utils/requestId';
 
 const REPORT_REASONS = ['Spam or Scam', 'Harassment', 'Inappropriate Content', 'Health Misinformation'];
 
@@ -55,6 +56,7 @@ function PostDetailContent({ id }: { id?: string }) {
   const commentsVersion = useRef(0);
   const [sending, setSending] = useState(false);
   const pendingActions = useRef(new Set<string>());
+  const commentRequest = useRef<PendingRequest | null>(null);
 
   // Edit & Report & Share modals
   const [editOpen, setEditOpen] = useState(false);
@@ -103,10 +105,13 @@ function PostDetailContent({ id }: { id?: string }) {
       return;
     }
     const text = commentText;
+    const content = text.trim();
+    const requestId = getPendingRequestId(commentRequest, `${id}:${content}`);
     pendingActions.current.add('comment');
     setSending(true);
     try {
-      const added = await LiveApi.addPostComment(id, text.trim());
+      const added = await LiveApi.addPostComment(id, content, requestId);
+      clearPendingRequestId(commentRequest, requestId);
       commentsVersion.current += 1;
       setComments((prev) => [...prev, added]);
       setCommentsLoading(true);

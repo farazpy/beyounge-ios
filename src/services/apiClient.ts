@@ -432,12 +432,12 @@ export const LiveApi = {
     return data.comments;
   },
 
-  async addPostComment(id: string, content: string): Promise<PostComment> {
+  async addPostComment(id: string, content: string, requestId?: string): Promise<PostComment> {
     const data = await authFetch<{ comment: PostComment }>(
       `/v1/posts/${encodeURIComponent(id)}/comments`,
       {
         method: 'POST',
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content, requestId }),
       }
     );
     return data.comment;
