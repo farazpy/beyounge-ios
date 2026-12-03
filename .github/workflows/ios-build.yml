@@ -6,8 +6,13 @@ on:
     branches:
       - main
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ios-ipa:
+    timeout-minutes: 60
     # React Native/Expo's generated package graph includes an Apple SwiftPM
     # package that requires Swift tools 6.2. The macOS 15 image ships 6.1.
     # macOS 26 provides Xcode 26 and the matching Swift compiler.
