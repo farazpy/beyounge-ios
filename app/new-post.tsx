@@ -63,6 +63,7 @@ function NewPostContent() {
   const savePending = useRef(false);
   const publishPending = useRef(false);
   const postRequest = useRef<PendingRequest | null>(null);
+  const storyRequest = useRef<PendingRequest | null>(null);
   const uploadPending = useRef(false);
   const formDisabled = draftLoading || draftError || savingDraft || submitting;
 
@@ -169,13 +170,16 @@ function NewPostContent() {
       }
       publishPending.current = true;
       setSubmitting(true);
+      const storyInput = {
+        mediaUrl,
+        mediaType: videoUrl ? 'video' as const : 'image' as const,
+        caption: content.trim(),
+        musicTrack,
+      };
+      const requestId = getPendingRequestId(storyRequest, JSON.stringify(storyInput));
       try {
-        await LiveApi.createStory({
-          mediaUrl,
-          mediaType: videoUrl ? 'video' : 'image',
-          caption: content.trim(),
-          musicTrack,
-        });
+        await LiveApi.createStory(storyInput, requestId);
+        clearPendingRequestId(storyRequest, requestId);
         if (draftId && user?.uid) {
           try {
             await DraftsStorage.remove(user.uid, draftId);

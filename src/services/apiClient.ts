@@ -454,10 +454,10 @@ export const LiveApi = {
     caption?: string;
     musicTrack?: MusicTrack | null;
     workoutStickerJson?: Record<string, unknown> | null;
-  }): Promise<{ id: string; timestamp: number }> {
+  }, requestId?: string): Promise<{ id: string; timestamp: number }> {
     return authFetch<{ id: string; timestamp: number }>('/v1/stories', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, requestId }),
     });
   },
 
