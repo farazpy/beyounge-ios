@@ -18,6 +18,7 @@ import { FoodItem } from '../types/models';
 import { Palette, SemanticMetrics } from '../theme/colors';
 import { PrimaryButton } from './PrimaryButton';
 import { withReadTimeout } from '../utils/withReadTimeout';
+import { clearPendingRequestId, getPendingRequestId, PendingRequest } from '../utils/requestId';
 
 export type IntakeTab = 'water' | 'food' | 'protein' | 'steps';
 
@@ -59,6 +60,7 @@ export function UnifiedIntakeLogSheet({
   const [stepsInput, setStepsInput] = useState('2500');
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
+  const pendingLogRequest = useRef<PendingRequest | null>(null);
 
   useEffect(() => {
     if (visible) setTab(initialTab);
@@ -92,8 +94,11 @@ export function UnifiedIntakeLogSheet({
     if (!Number.isFinite(ml) || ml <= 0) { showToast('Enter a valid water amount.', 'error'); return; }
     savePending.current = true;
     setSaving(true);
+    const log = { type: 'water' as const, name: `Water (${ml} ml)`, amountMl: ml };
+    const requestId = getPendingRequestId(pendingLogRequest, JSON.stringify(log));
     try {
-      await logNutrition({ type: 'water', name: `Water (${ml} ml)`, amountMl: ml });
+      await logNutrition(log, requestId);
+      clearPendingRequestId(pendingLogRequest, requestId);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       showToast(`+${ml} ml water logged`, 'water');
       onClose();
@@ -119,15 +124,18 @@ export function UnifiedIntakeLogSheet({
     }
     savePending.current = true;
     setSaving(true);
+    const log = {
+      type: 'food' as const,
+      name: foodQuery.trim(),
+      calories: kcal,
+      protein: macros[0],
+      carbohydrates: macros[1],
+      fat: macros[2],
+    };
+    const requestId = getPendingRequestId(pendingLogRequest, JSON.stringify(log));
     try {
-      await logNutrition({
-        type: 'food',
-        name: foodQuery.trim(),
-        calories: kcal,
-        protein: macros[0],
-        carbohydrates: macros[1],
-        fat: macros[2],
-      });
+      await logNutrition(log, requestId);
+      clearPendingRequestId(pendingLogRequest, requestId);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       showToast(`${foodQuery.trim()} logged (${kcal} kcal)`, 'nutrition');
       setFoodQuery('');
@@ -148,13 +156,11 @@ export function UnifiedIntakeLogSheet({
     if (savePending.current) return;
     savePending.current = true;
     setSaving(true);
+    const log = { type: 'food' as const, name: item.name, calories: item.calories, protein: item.protein };
+    const requestId = getPendingRequestId(pendingLogRequest, JSON.stringify(log));
     try {
-      await logNutrition({
-        type: 'food',
-        name: item.name,
-        calories: item.calories,
-        protein: item.protein,
-      });
+      await logNutrition(log, requestId);
+      clearPendingRequestId(pendingLogRequest, requestId);
       showToast(`+${item.protein}g protein logged`, 'nutrition');
       onClose();
     } catch (err) {

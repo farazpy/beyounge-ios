@@ -191,10 +191,10 @@ export const LiveApi = {
     fat?: number;
     carbohydrates?: number;
     fiber?: number;
-  }): Promise<NutritionLog> {
+  }, requestId?: string): Promise<NutritionLog> {
     const data = await authFetch<{ log: NutritionLog }>('/v1/nutrition', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, requestId }),
     });
     return data.log;
   },

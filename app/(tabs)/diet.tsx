@@ -27,6 +27,7 @@ import { DietCustomizerSheet } from '../../src/components/DietCustomizerSheet';
 import { IntakeTab, UnifiedIntakeLogSheet } from '../../src/components/UnifiedIntakeLogSheet';
 import { CoachAthletesPortalView } from '../../src/components/coach/CoachAthletesPortalView';
 import { FitnessSyncNotice } from '../../src/components/FitnessSyncNotice';
+import { clearPendingRequestId, getPendingRequestId, PendingRequest } from '../../src/utils/requestId';
 
 interface SupplementPreset {
   id: string;
@@ -51,6 +52,7 @@ export default function DietScreen() {
   const { showToast } = useToast();
   const supplementPending = useRef(false);
   const quickLogPending = useRef(false);
+  const waterRequest = useRef<PendingRequest | null>(null);
   const [supplementSaving, setSupplementSaving] = useState(false);
   const [waterSaving, setWaterSaving] = useState(false);
   const router = useRouter();
@@ -140,9 +142,12 @@ export default function DietScreen() {
     if (quickLogPending.current) return;
     quickLogPending.current = true;
     setWaterSaving(true);
+    const log = { type: 'water' as const, name: `Water (${ml} ml)`, amountMl: ml };
+    const requestId = getPendingRequestId(waterRequest, JSON.stringify(log));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
-      await logNutrition({ type: 'water', name: `Water (${ml} ml)`, amountMl: ml });
+      await logNutrition(log, requestId);
+      clearPendingRequestId(waterRequest, requestId);
       showToast(`+${ml} ml Water logged!`, 'water');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to log water', 'error');

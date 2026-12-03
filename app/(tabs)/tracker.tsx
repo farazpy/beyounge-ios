@@ -26,6 +26,7 @@ import { IntakeTab, UnifiedIntakeLogSheet } from '../../src/components/UnifiedIn
 import { VoiceWorkoutLoggerSheet } from '../../src/components/VoiceWorkoutLoggerSheet';
 import { CoachHomePortalView } from '../../src/components/coach/CoachHomePortalView';
 import { withReadTimeout } from '../../src/utils/withReadTimeout';
+import { clearPendingRequestId, getPendingRequestId, PendingRequest } from '../../src/utils/requestId';
 
 type PeriodFilter = 'TODAY' | 'WEEK' | 'MONTH';
 type InlineLoggerTab = 'water' | 'meals' | 'protein' | 'steps';
@@ -57,6 +58,7 @@ function TrackerContent() {
   const [inlineTab, setInlineTab] = useState<InlineLoggerTab>('water');
   const [savingQuick, setSavingQuick] = useState(false);
   const quickPending = useRef(false);
+  const waterRequest = useRef<PendingRequest | null>(null);
   const stepPermissionPending = useRef(false);
   const [requestingSteps, setRequestingSteps] = useState(false);
   const [showGoalSheet, setShowGoalSheet] = useState(false);
@@ -137,9 +139,12 @@ function TrackerContent() {
     if (quickPending.current) return;
     quickPending.current = true;
     setSavingQuick(true);
+    const log = { type: 'water' as const, name: `Water (${ml} ml)`, amountMl: ml };
+    const requestId = getPendingRequestId(waterRequest, JSON.stringify(log));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
-      await logNutrition({ type: 'water', name: `Water (${ml} ml)`, amountMl: ml });
+      await logNutrition(log, requestId);
+      clearPendingRequestId(waterRequest, requestId);
       showToast(`+${ml} ml Water logged!`, 'water');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to log water', 'error');

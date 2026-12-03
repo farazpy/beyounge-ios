@@ -57,7 +57,7 @@ interface FitnessContextValue {
     protein?: number;
     carbohydrates?: number;
     fat?: number;
-  }) => Promise<void>;
+  }, requestId?: string) => Promise<void>;
   removeNutritionLog: (id: string) => Promise<void>;
   saveWorkout: (input: {
     title: string;
@@ -260,9 +260,9 @@ export function FitnessProvider({ children }: { children: React.ReactNode }) {
     protein?: number;
     carbohydrates?: number;
     fat?: number;
-  }) => {
+  }, requestId?: string) => {
     try {
-      await LiveApi.addNutritionLog(input);
+      await LiveApi.addNutritionLog(input, requestId);
       await LiveApi.logActivity(`NUTRITION_${input.type.toUpperCase()}`, {
         name: input.name,
         calories: input.calories ?? 0,
