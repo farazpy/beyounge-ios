@@ -244,7 +244,7 @@ function ChatThreadContent({ uid }: { uid?: string }) {
                   {
                     text: isMuted ? 'Unmute Notifications' : 'Mute Chat',
                     onPress: async () => {
-                      const res = await LiveApi.toggleMuteChat(uid).catch(() => null);
+                      const res = await LiveApi.setChatMuted(uid, !isMuted).catch(() => null);
                       if (res) {
                         setIsMuted(res.muted);
                         showToast(res.muted ? 'Chat muted.' : 'Chat unmuted.', 'info');

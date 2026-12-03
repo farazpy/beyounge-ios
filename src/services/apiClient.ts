@@ -513,6 +513,13 @@ export const LiveApi = {
     return authFetch(`/v1/messages/${encodeURIComponent(partnerId)}/mute`, { method: 'POST' });
   },
 
+  async setChatMuted(partnerId: string, muted: boolean): Promise<{ muted: boolean }> {
+    return authFetch(`/v1/messages/${encodeURIComponent(partnerId)}/mute`, {
+      method: 'PUT',
+      body: JSON.stringify({ muted }),
+    });
+  },
+
   async flagChat(partnerId: string): Promise<void> {
     await authFetch(`/v1/messages/${encodeURIComponent(partnerId)}/flag`, { method: 'POST' });
   },
