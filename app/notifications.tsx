@@ -88,6 +88,11 @@ function describeEvent(ev: ActivityRecord): { title: string; subtitle: string; i
  * Notifications & Activity Center opened from the Discover Bell button (mirrors Android ActivityTab.kt).
  */
 export default function NotificationsCenterScreen() {
+  const { user } = useAuth();
+  return <NotificationsCenterContent key={user?.uid || 'signed-out'} />;
+}
+
+function NotificationsCenterContent() {
   const { colors } = useTheme();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -106,7 +111,11 @@ export default function NotificationsCenterScreen() {
 
   const uid = user?.uid;
   const load = useCallback(async () => {
-    if (!uid) return;
+    if (!uid) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     const version = ++loadVersion.current;
     try {
       const [reqs, acts] = await Promise.allSettled([
@@ -122,6 +131,10 @@ export default function NotificationsCenterScreen() {
         setLogs(acts.value.filter((a) => a.eventType !== 'VIEW_REELS_TAB'));
       } else errors.push('activity');
       setLoadErrors(errors);
+    } catch {
+      if (version === loadVersion.current) {
+        setLoadErrors(['follow requests', 'activity']);
+      }
     } finally {
       if (version === loadVersion.current) {
         setLoading(false);
@@ -137,6 +150,8 @@ export default function NotificationsCenterScreen() {
 
   useEffect(() => {
     mounted.current = true;
+    // The async request owns loading and error state for this screen.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
     return () => { mounted.current = false; loadVersion.current += 1; };
   }, [load]);
