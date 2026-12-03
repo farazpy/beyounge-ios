@@ -23,6 +23,7 @@ import { getFirebaseAuth } from '../services/firebase';
 import { LiveApi } from '../services/apiClient';
 import { UserProfile } from '../types/models';
 import { withReadTimeout } from '../utils/withReadTimeout';
+import { clearGoalReminders, syncGoalReminders } from '../services/goalReminders';
 
 const APP_LOCK_KEY = 'beyounge_app_lock_enabled';
 const WELCOME_DONE_KEY = 'beyounge_welcome_onboarding_completed';
@@ -92,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedWelcome, setHasCompletedWelcome] = useState(false);
   const [localPasswordSet, setLocalPasswordSet] = useState(false);
+  const reminderOwnerUid = useRef<string | null>(null);
   const [appLockEnabled, setAppLockEnabled] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const lastAppState = useRef<string>(AppState.currentState ?? 'active');
@@ -112,6 +114,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const previousUid = reminderOwnerUid.current;
+    const nextUid = profile?.uid || null;
+    reminderOwnerUid.current = nextUid;
+    if (previousUid && previousUid !== nextUid) {
+      void clearGoalReminders(previousUid).catch(() => {});
+    }
+    if (profile) void syncGoalReminders(profile).catch(() => {});
+  }, [profile]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {

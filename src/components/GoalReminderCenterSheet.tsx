@@ -15,6 +15,7 @@ import { useAuth } from '../state/AuthContext';
 import { useToast } from '../state/ToastContext';
 import { Palette, SemanticMetrics } from '../theme/colors';
 import { PrimaryButton } from './PrimaryButton';
+import { requestGoalReminderPermission, syncGoalReminders } from '../services/goalReminders';
 
 const INTERVAL_OPTIONS = [
   { label: 'Off', value: 0 },
@@ -75,7 +76,7 @@ export function GoalReminderCenterSheet({
     savePending.current = true;
     setSaving(true);
     try {
-      await updateUserProfile({
+      const savedProfile = await updateUserProfile({
         dailyWaterTarget: values[0],
         dailyCaloriesTarget: values[1],
         dailyStepsTarget: values[2],
@@ -87,7 +88,20 @@ export function GoalReminderCenterSheet({
         doNotDisturbSleep: dndSleep,
         voiceRemindersEnabled: voiceReminders,
       });
-      showToast('Goals saved. iPhone goal reminders are not scheduled yet.', 'info', true);
+      try {
+        const wantsReminders = voiceReminders && [waterInterval, calInterval, stepsInterval, proteinInterval].some((interval) => [1, 2, 4].includes(interval));
+        const permissionGranted = wantsReminders ? await requestGoalReminderPermission() : true;
+        const reminderResult = await syncGoalReminders(savedProfile);
+        if (!permissionGranted || reminderResult.needsPermission) {
+          showToast('Goals saved. Allow notifications in iPhone Settings to receive reminders.', 'info', true);
+        } else if (reminderResult.scheduled > 0) {
+          showToast('Goals saved. Local reminders are scheduled.', 'success');
+        } else {
+          showToast('Goals saved.', 'success');
+        }
+      } catch {
+        showToast('Goals saved, but reminders could not be updated. Tap Save Targets to try again.', 'info', true);
+      }
       onClose();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to save goals', 'error');
@@ -114,7 +128,7 @@ export function GoalReminderCenterSheet({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-            <Text style={{ color: colors.textSecondary }}>Reminder intervals are saved to your profile; iPhone goal notifications are not available yet.</Text>
+            <Text style={{ color: colors.textSecondary }}>Local notifications repeat at your selected intervals. Delivery follows your iPhone notification settings; spoken reminders are not available while the app is closed.</Text>
             <GoalBlock
               label="Water Target (ml)"
               value={waterTarget}
@@ -154,7 +168,7 @@ export function GoalReminderCenterSheet({
                   Do Not Disturb (Sleep)
                 </Text>
                 <Text style={[styles.toggleSub, { color: colors.textSecondary }]}>
-                  Pause goal reminders overnight
+                  Suppress spoken alerts overnight (10 PM–7 AM). Notifications still follow iPhone settings.
                 </Text>
               </View>
               <Switch
@@ -170,7 +184,7 @@ export function GoalReminderCenterSheet({
                   Voice Coaching Cues
                 </Text>
                 <Text style={[styles.toggleSub, { color: colors.textSecondary }]}>
-                  Speak countdowns & encouragement during sets
+                  Speak countdowns & encouragement during active workouts
                 </Text>
               </View>
               <Switch
