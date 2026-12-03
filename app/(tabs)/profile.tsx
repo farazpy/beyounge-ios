@@ -59,6 +59,11 @@ function getBmiCategory(bmiNum: number): { label: string; color: string } {
 }
 
 export default function ProfileScreen() {
+  const { user } = useAuth();
+  return <ProfileScreenContent key={user?.uid || 'signed-out'} />;
+}
+
+function ProfileScreenContent() {
   const { colors, isDark } = useTheme();
   const { user, profile, updateUserProfile } = useAuth();
   const { workouts, exercises, summary, refreshAll } = useFitness();
@@ -90,6 +95,8 @@ export default function ProfileScreen() {
 
   // Sync default selected tab when switching between Discover and FitMe modes
   useEffect(() => {
+    // A mode/role change must replace the now-invalid profile tab selection.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveTab(isDiscoverMode ? 'POSTS' : isCoach ? 'ATHLETES' : 'ANALYTICS');
   }, [isDiscoverMode, isCoach]);
 
