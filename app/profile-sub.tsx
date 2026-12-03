@@ -53,6 +53,11 @@ export default function ProfileSubScreen() {
     screen?: string;
     initialTab?: 'followers' | 'following';
   }>();
+  const { profile } = useAuth();
+  return <ProfileSubContent key={`${profile?.uid || 'signed-out'}:${screen}`} screen={screen} initialTab={initialTab} />;
+}
+
+function ProfileSubContent({ screen, initialTab }: { screen: string; initialTab: 'followers' | 'following' }) {
   const { colors, preference, setPreference, storageError: themeStorageError } = useTheme();
   const { profile, appLockEnabled, toggleAppLock, updateUserProfile, signOut } = useAuth();
   const { reopenAppTour } = useAppMode();
@@ -93,6 +98,8 @@ export default function ProfileSubScreen() {
   const [deleteReason, setDeleteReason] = useState(DELETE_REASONS[0]);
 
   useEffect(() => {
+    // The selected connections tab follows the deep-link parameter.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFollowsTab(initialTab === 'following' ? 'following' : 'followers');
   }, [initialTab]);
 
@@ -108,6 +115,8 @@ export default function ProfileSubScreen() {
   useEffect(() => {
     if (!profile?.uid) return;
     let active = true;
+    // This effect starts the selected private list read and owns its loading state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setListLoading(true);
     setListErrors([]);
     if (screen === 'FOLLOWS') {
