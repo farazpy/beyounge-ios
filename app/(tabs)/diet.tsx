@@ -52,6 +52,7 @@ export default function DietScreen() {
   const supplementPending = useRef(false);
   const quickLogPending = useRef(false);
   const [supplementSaving, setSupplementSaving] = useState(false);
+  const [waterSaving, setWaterSaving] = useState(false);
   const router = useRouter();
 
   const [prefs, setPrefs] = useState<ExtendedDietPrefs>(DEFAULT_DIET_PREFS);
@@ -132,11 +133,13 @@ export default function DietScreen() {
   const fatTarget = Math.round((calTarget * 0.25) / 9);
   const fiberTarget = 30;
   const waterTarget = profile?.dailyWaterTarget ?? 2500;
-  const cupsFilled = Math.min(8, Math.floor(summary.waterMl / 250));
+  const waterProgress = Math.min(1, Math.max(0, summary.waterMl / Math.max(1, waterTarget)));
+  const waterRemaining = Math.max(0, waterTarget - summary.waterMl);
 
   const quickWater = async (ml: number) => {
     if (quickLogPending.current) return;
     quickLogPending.current = true;
+    setWaterSaving(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
       await logNutrition({ type: 'water', name: `Water (${ml} ml)`, amountMl: ml });
@@ -145,6 +148,7 @@ export default function DietScreen() {
       showToast(err instanceof Error ? err.message : 'Unable to log water', 'error');
     } finally {
       quickLogPending.current = false;
+      setWaterSaving(false);
     }
   };
 
@@ -156,6 +160,7 @@ export default function DietScreen() {
       return;
     }
     quickLogPending.current = true;
+    setWaterSaving(true);
     try {
       await removeNutritionLog(last.id);
       showToast(`Undid +${last.amountMl || 250} ml`, 'info');
@@ -163,6 +168,7 @@ export default function DietScreen() {
       showToast('Could not undo water entry. Please try again.', 'error');
     } finally {
       quickLogPending.current = false;
+      setWaterSaving(false);
     }
   };
 
@@ -320,6 +326,10 @@ export default function DietScreen() {
               onPress={() => {
                 quickWater(250).catch(() => {});
               }}
+              disabled={waterSaving}
+              accessibilityRole="button"
+              accessibilityLabel="Log 250 milliliters of water"
+              accessibilityState={{ disabled: waterSaving }}
               style={[styles.qChip, { backgroundColor: isDark ? '#0A243D' : '#E0F2FE', borderColor: `${SemanticMetrics.water}55` }]}
             >
               <Ionicons name="water" size={15} color={SemanticMetrics.water} />
@@ -375,64 +385,43 @@ export default function DietScreen() {
           </GlassCard>
         )}
 
-        {/* 8-Cup Hydration Tracker Card */}
+        {/* Hydration progress and explicit logging actions */}
         {prefs.showWater && (
-          <GlassCard style={{ gap: 10 }}>
+          <GlassCard style={{ gap: 14 }}>
             <View style={styles.rowBetween}>
               <View style={styles.rowIcon}>
-                <Ionicons name="water" size={20} color={SemanticMetrics.water} />
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Hydration</Text>
+                <View style={[styles.waterIcon, { backgroundColor: `${SemanticMetrics.water}1C` }]}><Ionicons name="water" size={20} color={SemanticMetrics.water} /></View>
+                <View>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>Hydration</Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 2 }}>Your daily water goal</Text>
+                </View>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text style={[styles.waterVal, { color: SemanticMetrics.water }]}>
-                  {summary.waterMl} / {waterTarget} ml
-                </Text>
-                <Pressable onPress={() => undoLastWater().catch(() => {})} hitSlop={8}>
-                  <Ionicons name="arrow-undo" size={16} color={colors.textSecondary} />
-                </Pressable>
-              </View>
+              <Text style={[styles.waterPercent, { color: SemanticMetrics.water }]}>{Math.round(waterProgress * 100)}%</Text>
             </View>
-
-            {prefs.showHydrationCups && (
-              <View style={styles.cupsRow}>
-                {Array.from({ length: 8 }).map((_, idx) => {
-                  const filled = idx < cupsFilled;
-                  return (
-                    <Pressable
-                      key={idx}
-                      onPress={() => {
-                        quickWater(250).catch(() => {});
-                      }}
-                      style={[
-                        styles.cupBox,
-                        {
-                          backgroundColor: filled ? `${SemanticMetrics.water}24` : colors.fill,
-                          borderColor: filled ? SemanticMetrics.water : colors.border,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={filled ? 'water' : 'water-outline'}
-                        size={17}
-                        color={filled ? SemanticMetrics.water : colors.textTertiary}
-                      />
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-
-            <View style={[styles.track, { backgroundColor: colors.fill }]}>
+            <View style={styles.rowBetween}>
+              <Text style={{ color: colors.text, fontSize: 24, fontWeight: '800' }}>{summary.waterMl.toLocaleString()} <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: '600' }}>ml</Text></Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12 }}>of {waterTarget.toLocaleString()} ml</Text>
+            </View>
+            <View accessibilityRole="progressbar" accessibilityLabel="Daily water goal" accessibilityValue={{ min: 0, max: Math.max(1, waterTarget), now: Math.min(summary.waterMl, Math.max(1, waterTarget)), text: `${summary.waterMl} of ${waterTarget} milliliters` }} style={[styles.waterTrack, { backgroundColor: colors.fill }]}>
               <View
                 style={[
                   styles.fill,
                   {
-                    width: `${Math.min(100, Math.round((summary.waterMl / Math.max(1, waterTarget)) * 100))}%`,
+                    width: `${Math.round(waterProgress * 100)}%`,
                     backgroundColor: SemanticMetrics.water,
                   },
                 ]}
               />
             </View>
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{waterRemaining > 0 ? `${waterRemaining.toLocaleString()} ml to reach your goal` : 'Daily goal reached'}</Text>
+            {prefs.showHydrationCups && <View style={styles.waterSegments} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {Array.from({ length: 8 }, (_, index) => <View key={index} style={[styles.waterSegment, { backgroundColor: index < Math.round(waterProgress * 8) ? SemanticMetrics.water : colors.fill }]} />)}
+            </View>}
+            <View style={styles.waterActions}>
+              {[250, 500].map((amount) => <Pressable key={amount} accessibilityRole="button" accessibilityLabel={`Log ${amount} milliliters of water`} accessibilityState={{ disabled: waterSaving }} disabled={waterSaving} onPress={() => { void quickWater(amount); }} style={[styles.waterAction, { backgroundColor: `${SemanticMetrics.water}1A`, opacity: waterSaving ? 0.5 : 1 }]}><Ionicons name="add" size={16} color={SemanticMetrics.water} /><Text style={{ color: SemanticMetrics.water, fontWeight: '700', fontSize: 13 }}>{amount} ml</Text></Pressable>)}
+              <Pressable accessibilityRole="button" accessibilityLabel="Log a custom amount of water" disabled={waterSaving} onPress={() => setIntakeTab('water')} style={[styles.waterAction, { backgroundColor: colors.fill, opacity: waterSaving ? 0.5 : 1 }]}><Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>Custom</Text></Pressable>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Undo last water entry" accessibilityState={{ disabled: waterSaving || waterLogs.length === 0 }} disabled={waterSaving || waterLogs.length === 0} onPress={() => { void undoLastWater(); }} style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', opacity: waterSaving || !waterLogs.length ? 0.4 : 1 }}><Ionicons name="arrow-undo-outline" size={16} color={colors.textSecondary} /><Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>{waterSaving ? 'Updating…' : 'Undo last entry'}</Text></Pressable>
           </GlassCard>
         )}
 
@@ -618,16 +607,13 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 15.5, fontWeight: '800' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   rowIcon: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  waterVal: { fontSize: 13.5, fontWeight: '800' },
-  cupsRow: { flexDirection: 'row', gap: 6 },
-  cupBox: {
-    flex: 1,
-    height: 38,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  waterIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  waterPercent: { fontSize: 13, fontWeight: '800' },
+  waterTrack: { height: 9, borderRadius: 5, overflow: 'hidden' },
+  waterSegments: { flexDirection: 'row', gap: 5 },
+  waterSegment: { flex: 1, height: 4, borderRadius: 2 },
+  waterActions: { flexDirection: 'row', gap: 8 },
+  waterAction: { flex: 1, minHeight: 44, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 },
   track: { height: 7, borderRadius: 4, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4 },
   suppGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

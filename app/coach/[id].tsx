@@ -103,7 +103,7 @@ export default function CoachDetailScreen() {
     setBookingId(String(slot.id));
     try {
       await LiveApi.bookConsultationSlot(id, slot.id, slot.focus || '1:1 Consultation');
-      showToast('Consultation slot booked!', 'success');
+      showToast('Consultation request sent. The coach must approve it.', 'success');
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Booking failed', 'error');
@@ -209,6 +209,7 @@ export default function CoachDetailScreen() {
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Consultation Slots
           </Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Requesting a slot shares your fitness profile and goals with this coach for review.</Text>
           {slots.length === 0 ? (
             <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
               No upcoming slots listed right now.
@@ -224,18 +225,18 @@ export default function CoachDetailScreen() {
                     {new Date(Number(slot.start_ms)).toLocaleString()}
                   </Text>
                 </View>
-                {slot.status === 'OPEN' && Number(slot.start_ms) > Date.now() ? (
+                {['OPEN', 'AVAILABLE'].includes(String(slot.status).toUpperCase()) && Number(slot.start_ms) > Date.now() ? (
                   <Pressable
                     onPress={() => handleBookSlot(slot)}
                     disabled={bookingId !== null}
                     accessibilityRole="button"
-                    accessibilityLabel="Book consultation"
+                    accessibilityLabel="Request consultation"
                     accessibilityState={{ disabled: bookingId !== null }}
                     style={[styles.bookBtn, { backgroundColor: Palette.purple }]}
                   >
-                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>{bookingId === String(slot.id) ? 'Booking…' : 'Book'}</Text>
+                    <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>{bookingId === String(slot.id) ? 'Requesting…' : 'Request'}</Text>
                   </Pressable>
-                ) : slot.status === 'BOOKED' ? (
+                ) : ['BOOKED', 'APPROVED'].includes(String(slot.status).toUpperCase()) ? (
                   <Pressable
                     onPress={() => router.push({ pathname: '/video-call/[roomName]', params: { roomName: `consultation_${slot.id}` } })}
                     accessibilityRole="button"
@@ -246,7 +247,7 @@ export default function CoachDetailScreen() {
                   </Pressable>
                 ) : (
                   <Text style={{ color: Palette.emerald, fontWeight: '700', fontSize: 12 }}>
-                    {slot.status === 'OPEN' ? 'Expired' : slot.status}
+                    {['OPEN', 'AVAILABLE'].includes(String(slot.status).toUpperCase()) ? 'Expired' : slot.status}
                   </Text>
                 )}
               </View>

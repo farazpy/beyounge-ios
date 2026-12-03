@@ -683,6 +683,18 @@ export const LiveApi = {
     });
   },
 
+  async getConsultationSharedProfile(slotId: string): Promise<string> {
+    const data = await authFetch<{ profileText: string }>(`/v1/coach-portal/slots/${encodeURIComponent(slotId)}/shared-profile`);
+    return data.profileText;
+  },
+
+  async respondConsultation(slotId: string, accept: boolean): Promise<void> {
+    await authFetch(`/v1/coach-portal/slots/${encodeURIComponent(slotId)}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ accept }),
+    });
+  },
+
   async getCoachClientCare(memberId: string): Promise<{
     care: CoachClientCare | null;
     notes: Array<{ id: string; note: string; created_at: number }>;

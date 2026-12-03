@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
@@ -26,6 +26,7 @@ import { containsProfanity } from '../../src/utils/profanityFilter';
 import { DirectMessage, UserProfile } from '../../src/types/models';
 import { Palette } from '../../src/theme/colors';
 import { withReadTimeout } from '../../src/utils/withReadTimeout';
+import { parseScheduledMeeting } from '../../src/utils/scheduledMeeting';
 
 export default function ChatThreadScreen() {
   const { uid } = useLocalSearchParams<{ uid: string }>();
@@ -63,6 +64,7 @@ function ChatThreadContent({ uid }: { uid?: string }) {
   const scrollOnNextContent = useRef(true);
 
   const callRoom = uid && profile?.uid ? `call_${[profile.uid, uid].sort().join('_')}` : null;
+  const cancelledMeetings = useMemo(() => new Set(messages.map((message) => parseScheduledMeeting(message.content || '')).filter((meeting) => meeting?.status === 'cancelled').map((meeting) => meeting!.id)), [messages]);
 
   const startCall = async () => {
     if (!uid || !callRoom || callPending.current) return;
@@ -283,6 +285,7 @@ function ChatThreadContent({ uid }: { uid?: string }) {
           renderItem={({ item }) => {
             const isMe = String(item.senderId) === String(profile?.uid);
             const isCallInvite = callRoom && item.content === `[1:1 Video Call:${callRoom}]`;
+            const meeting = parseScheduledMeeting(item.content || '');
             return (
               <View
                 style={[
@@ -301,6 +304,18 @@ function ChatThreadContent({ uid }: { uid?: string }) {
                   <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/video-call/[roomName]', params: { roomName: callRoom } })} style={{ paddingVertical: 10 }}>
                     <Text style={{ color: isMe ? '#FFF' : colors.text, fontWeight: '700' }}>Join video call</Text>
                   </Pressable>
+                ) : meeting ? (
+                  <View style={{ gap: 6 }}>
+                    <Text style={{ color: isMe ? '#FFF' : colors.text, fontWeight: '700' }}>{meeting.topic}</Text>
+                    <Text style={{ color: isMe ? '#FFF' : colors.text }}>{new Date(meeting.scheduledTime).toLocaleString()}</Text>
+                    {meeting.status === 'cancelled' || cancelledMeetings.has(meeting.id) ? (
+                      <Text style={{ color: isMe ? '#FFF' : colors.textSecondary }}>Cancelled</Text>
+                    ) : (
+                      <Pressable accessibilityRole="button" accessibilityLabel="Join scheduled video call" onPress={() => router.push({ pathname: '/video-call/[roomName]', params: { roomName: meeting.roomName } })} style={{ minHeight: 44, justifyContent: 'center' }}>
+                        <Text style={{ color: isMe ? '#FFF' : colors.text, fontWeight: '700' }}>Join video call</Text>
+                      </Pressable>
+                    )}
+                  </View>
                 ) : item.content ? (
                   <Text style={{ color: isMe ? '#FFF' : colors.text, fontSize: 14 }}>
                     {item.content}

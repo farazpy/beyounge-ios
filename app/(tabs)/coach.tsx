@@ -18,7 +18,6 @@ import { LiveApi } from '../../src/services/apiClient';
 import { CoachSummary, ConsultationSlot, getEffectiveAvatar } from '../../src/types/models';
 import { Palette } from '../../src/theme/colors';
 import { GlassCard } from '../../src/components/GlassCard';
-import { SectionNavigation } from '../../src/components/SectionNavigation';
 import { DumbbellLoadingIndicator } from '../../src/components/DumbbellLoadingIndicator';
 import { CoachSchedulePortalView } from '../../src/components/coach/CoachSchedulePortalView';
 import { withReadTimeout } from '../../src/utils/withReadTimeout';
@@ -109,26 +108,29 @@ function CoachesMarketplaceContent() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Clean Android CoachTabScreen Header ("My coach" + "Become a coach") */}
       <View style={styles.headerRow}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>My coach</Text>
-        <Pressable onPress={() => router.push('/coach-register')}>
-          <Text style={{ color: Palette.secondary, fontWeight: '700', fontSize: 13.5 }}>
-            Become a coach
-          </Text>
+        <View>
+          <Text style={[styles.kicker, { color: Palette.secondary }]}>YOUR TRAINING, YOUR WAY</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Coaching</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Become a coach" onPress={() => router.push('/coach-register')} style={[styles.becomeButton, { backgroundColor: `${Palette.secondary}18` }]}>
+          <Text style={{ color: Palette.secondary, fontWeight: '700', fontSize: 12 }}>Become a coach</Text>
         </Pressable>
       </View>
 
-      <SectionNavigation
-        sections={[
-          { key: 'PERSONAL', title: 'Personal AI', icon: 'sparkles-outline' },
-          { key: 'DIRECTORY', title: 'Explore Coaches', icon: 'people-outline', count: coaches.length },
-          { key: 'MENTOR', title: 'My Mentor', icon: 'ribbon-outline', count: consultations.length },
-        ]}
-        selectedKey={activeTab}
-        onSelect={(k) => { selectedTabManually.current = true; setActiveTab(k as CoachHubTab); }}
-        accentColor={Palette.secondary}
-      />
+      <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: colors.fill }]}>
+        {([
+          { key: 'PERSONAL', title: 'AI Coach', icon: 'sparkles-outline' },
+          { key: 'DIRECTORY', title: 'Coaches', icon: 'people-outline' },
+          { key: 'MENTOR', title: 'My Mentor', icon: 'ribbon-outline' },
+        ] as const).map((tab) => {
+          const selected = activeTab === tab.key;
+          return <Pressable key={tab.key} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => { selectedTabManually.current = true; setActiveTab(tab.key); }} style={[styles.tab, selected && { backgroundColor: colors.surface }]}>
+            <Ionicons name={tab.icon} size={15} color={selected ? Palette.secondary : colors.textSecondary} />
+            <Text numberOfLines={1} style={{ color: selected ? Palette.secondary : colors.textSecondary, fontSize: 11.5, fontWeight: selected ? '800' : '600' }}>{tab.title}</Text>
+          </Pressable>;
+        })}
+      </View>
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -158,15 +160,15 @@ function CoachesMarketplaceContent() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: Palette.secondary, fontSize: 11, fontWeight: '800' }}>
-                    24/7 PERSONAL COACH
+                    PERSONAL AI
                   </Text>
                   <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>
-                    Nova AI Performance Hub
+                    Your AI coach
                   </Text>
                 </View>
               </View>
               <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 19 }}>
-                Get custom weekly splits, real-time macro adjustments, daily energy check-ins, and voice briefings synced to your logs.
+                Ask questions, explore your training, and get support with your fitness goals.
               </Text>
               <Pressable
                 onPress={() => router.push('/ai-coach')}
@@ -174,7 +176,7 @@ function CoachesMarketplaceContent() {
               >
                 <Ionicons name="chatbubbles" size={16} color="#FFF" />
                 <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13.5 }}>
-                  Open Personal AI Hub
+                  Open AI coach
                 </Text>
               </Pressable>
             </GlassCard>
@@ -183,6 +185,13 @@ function CoachesMarketplaceContent() {
 
         {activeTab === 'DIRECTORY' && (
           <>
+            <View style={styles.directoryIntro}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Find your coach</Text>
+                <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 4 }}>Find the right support for your goals.</Text>
+              </View>
+              <View style={[styles.directoryIcon, { backgroundColor: `${Palette.secondary}1A` }]}><Ionicons name="barbell-outline" size={22} color={Palette.secondary} /></View>
+            </View>
             <View
               style={[
                 styles.searchBox,
@@ -193,8 +202,9 @@ function CoachesMarketplaceContent() {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search strength, fat loss, mobility coaches..."
+                placeholder="Search coaches or specialties"
                 placeholderTextColor={colors.textTertiary}
+                accessibilityLabel="Search coaches or specialties"
                 style={[styles.searchInput, { color: colors.text }]}
               />
             </View>
@@ -206,6 +216,8 @@ function CoachesMarketplaceContent() {
                   <Pressable
                     key={sp}
                     onPress={() => setSelectedSpecialty(sp)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     style={[
                       styles.specChip,
                       {
@@ -221,19 +233,22 @@ function CoachesMarketplaceContent() {
                 );
               })}
             </ScrollView>
+            {!loading && filtered.length > 0 && <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>{filtered.length} {filtered.length === 1 ? 'coach' : 'coaches'} found</Text>}
 
             {loading ? (
               <DumbbellLoadingIndicator label="Loading coaches..." />
             ) : filtered.length === 0 ? (
               <GlassCard>
                 <Text style={[styles.empty, { color: colors.textSecondary }]}>
-                  {loadErrors.includes('coaches') ? 'Coach directory is unavailable.' : `No coaches match "${selectedSpecialty}".`}
+                  {loadErrors.includes('coaches') ? 'Coach directory is unavailable.' : 'No coaches found. Try another search or specialty.'}
                 </Text>
               </GlassCard>
             ) : (
               filtered.map((coach) => (
                 <Pressable
                   key={coach.uid}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${coach.displayName || coach.username || 'coach'} profile`}
                   onPress={() => router.push({ pathname: '/coach/[id]', params: { id: coach.uid } })}
                 >
                   <GlassCard style={styles.coachCard}>
@@ -248,7 +263,7 @@ function CoachesMarketplaceContent() {
                         )}
                       </View>
                       <Text numberOfLines={2} style={[styles.bio, { color: colors.textSecondary }]}>
-                        {coach.bio || coach.fitnessGoal || 'Certified Beyounge Performance Coach'}
+                        {coach.bio || coach.fitnessGoal || 'Beyounge coach'}
                       </Text>
                       <View style={styles.metaRow}>
                         <Ionicons name="star" size={13} color={Palette.orange} />
@@ -298,17 +313,19 @@ function CoachesMarketplaceContent() {
                         {new Date(Number(c.start_ms)).toLocaleString()}
                       </Text>
                     </View>
-                    <Pressable
+                    {['APPROVED', 'BOOKED'].includes(String(c.status).toUpperCase()) ? <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Join consultation video call"
                       onPress={() =>
                         router.push({
                           pathname: '/video-call/[roomName]',
-                          params: { roomName: `consult_${c.id}` },
+                          params: { roomName: `consultation_${c.id}` },
                         })
                       }
                       style={[styles.joinBtn, { backgroundColor: Palette.secondary }]}
                     >
                       <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Join Call</Text>
-                    </Pressable>
+                    </Pressable> : <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '600' }}>{String(c.status).toLowerCase() === 'pending' ? 'Awaiting approval' : c.status}</Text>}
                   </View>
                 ))}
               </GlassCard>
@@ -332,7 +349,12 @@ const styles = StyleSheet.create({
   },
   kicker: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.9 },
   headerTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  becomeButton: { minHeight: 38, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
+  tabs: { flexDirection: 'row', marginHorizontal: 16, marginTop: 10, padding: 4, borderRadius: 15, gap: 2 },
+  tab: { flex: 1, minHeight: 42, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   content: { padding: 16, paddingBottom: 112, gap: 12 },
+  directoryIntro: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  directoryIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   aiAvatar: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   launchAiBtn: {
     height: 44,
@@ -359,12 +381,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  coachCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 56, height: 56, borderRadius: 28 },
+  coachCard: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 18 },
+  avatar: { width: 62, height: 62, borderRadius: 20 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   name: { fontSize: 16, fontWeight: '800' },
-  bio: { fontSize: 12, marginTop: 2 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  bio: { fontSize: 12, lineHeight: 17, marginTop: 4 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 7 },
   rating: { fontSize: 12, fontWeight: '700' },
   empty: { fontSize: 14, textAlign: 'center', paddingVertical: 14 },
   consultRow: {

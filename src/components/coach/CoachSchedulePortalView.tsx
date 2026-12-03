@@ -22,8 +22,12 @@ export function CoachSchedulePortalView() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [sharedProfiles, setSharedProfiles] = useState<Record<string, string>>({});
+  const [responding, setResponding] = useState<string | null>(null);
+  const [readingProfile, setReadingProfile] = useState<string | null>(null);
   const requestId = useRef(0);
   const pending = useRef(false);
+  const responsePending = useRef(false);
 
   const load = () => {
     const id = ++requestId.current;
@@ -64,9 +68,47 @@ export function CoachSchedulePortalView() {
     }
   };
 
+  const showSharedProfile = async (slotId: string) => {
+    if (readingProfile) return;
+    setReadingProfile(slotId);
+    try {
+      const profileText = await withReadTimeout(LiveApi.getConsultationSharedProfile(slotId));
+      setSharedProfiles((previous) => ({ ...previous, [slotId]: profileText }));
+    } catch {
+      showToast('Could not load the shared fitness profile.', 'error');
+    } finally {
+      setReadingProfile(null);
+    }
+  };
+
+  const respondToSlot = async (slotId: string, accept: boolean) => {
+    if (responsePending.current) return;
+    responsePending.current = true;
+    setResponding(slotId);
+    try {
+      await LiveApi.respondConsultation(slotId, accept);
+      setSharedProfiles((previous) => { const next = { ...previous }; delete next[slotId]; return next; });
+      showToast(accept ? 'Consultation approved.' : 'Consultation declined.', 'success');
+      setLoading(true);
+      load();
+    } catch {
+      showToast('Could not confirm the response. Refresh the schedule before trying again.', 'error');
+      setLoadError(true);
+    } finally {
+      responsePending.current = false;
+      setResponding(null);
+    }
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={[styles.title, { color: colors.text }]}>Consultation Schedule</Text>
+      <View style={styles.intro}>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: colors.text }]}>Your schedule</Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 4 }}>Publish availability and manage consultation requests.</Text>
+        </View>
+        <View style={[styles.introIcon, { backgroundColor: `${Palette.purple}18` }]}><Ionicons name="calendar-outline" size={22} color={Palette.purple} /></View>
+      </View>
 
       {loading ? <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary }}>Loading schedule…</Text> : null}
 
@@ -76,12 +118,14 @@ export function CoachSchedulePortalView() {
       </GlassCard>}
 
       <GlassCard style={styles.card}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Publish Open Slot</Text>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Add availability</Text>
+        <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Choose a topic and how many hours from now the session starts.</Text>
         <TextInput
           value={focus}
           onChangeText={setFocus}
           placeholder="Consultation Topic"
           placeholderTextColor={colors.textTertiary}
+          accessibilityLabel="Consultation topic"
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
         />
         <TextInput
@@ -90,12 +134,13 @@ export function CoachSchedulePortalView() {
           keyboardType="number-pad"
           placeholder="Hours from now (e.g. 24)"
           placeholderTextColor={colors.textTertiary}
+          accessibilityLabel="Hours from now"
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
         />
-        <PrimaryButton title="Add Open Slot" onPress={handleAddSlot} loading={saving} />
+        <PrimaryButton title="Publish availability" onPress={handleAddSlot} loading={saving} />
       </GlassCard>
 
-      {!loading && !loadError && slots.length === 0 ? <Text style={{ color: colors.textSecondary }}>No consultation slots yet.</Text> : null}
+      {!loading && !loadError && slots.length === 0 ? <GlassCard style={{ alignItems: 'center', gap: 8, paddingVertical: 22 }}><Ionicons name="calendar-outline" size={25} color={Palette.purple} /><Text style={{ color: colors.text, fontWeight: '700' }}>No sessions yet</Text><Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center' }}>Your availability and requests will appear here.</Text></GlassCard> : null}
 
       {slots.map((s) => (
         <GlassCard key={s.id} style={styles.slotRow}>
@@ -107,8 +152,20 @@ export function CoachSchedulePortalView() {
               {new Date(Number(s.start_ms)).toLocaleString()} · {s.status}
               {s.memberName ? ` (${s.memberName})` : ''}
             </Text>
+            {String(s.status).toLowerCase() === 'pending' && (
+              <View style={{ gap: 8, marginTop: 8 }}>
+                <Pressable accessibilityRole="button" disabled={!!readingProfile} onPress={() => { void showSharedProfile(String(s.id)); }} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={{ color: Palette.purple }}>{readingProfile === String(s.id) ? 'Loading profile…' : 'Review shared profile'}</Text>
+                </Pressable>
+                {sharedProfiles[String(s.id)] ? <Text style={{ color: colors.text }}>{sharedProfiles[String(s.id)]}</Text> : null}
+                <View style={{ flexDirection: 'row', gap: 20 }}>
+                  <Pressable accessibilityRole="button" disabled={!!responding} onPress={() => { void respondToSlot(String(s.id), true); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: Palette.purple }}>{responding === String(s.id) ? 'Saving…' : 'Approve'}</Text></Pressable>
+                  <Pressable accessibilityRole="button" disabled={!!responding} onPress={() => { void respondToSlot(String(s.id), false); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.textSecondary }}>Decline</Text></Pressable>
+                </View>
+              </View>
+            )}
           </View>
-          {s.status === 'BOOKED' && (
+          {['BOOKED', 'APPROVED'].includes(String(s.status).toUpperCase()) && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Join ${s.focus || 'consultation'} video call`}
@@ -132,6 +189,8 @@ export function CoachSchedulePortalView() {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 112, gap: 12 },
   title: { fontSize: 22, fontWeight: '800' },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  introIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   card: { gap: 10 },
   sectionTitle: { fontSize: 15, fontWeight: '800' },
   input: {

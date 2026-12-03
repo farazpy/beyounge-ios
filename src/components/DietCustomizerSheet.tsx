@@ -46,7 +46,7 @@ export function DietCustomizerSheet({
             onValueChange={(v) => onChange({ ...prefs, showQuickChips: v })}
           />
           <Row
-            label="8-Cup Hydration Tracker"
+            label="Hydration Tracker"
             value={prefs.showWater && prefs.showHydrationCups}
             onValueChange={(v) => onChange({ ...prefs, showWater: v, showHydrationCups: v })}
           />
