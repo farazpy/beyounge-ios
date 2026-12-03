@@ -30,6 +30,7 @@ import { DumbbellLoadingIndicator } from '../../src/components/DumbbellLoadingIn
 import { withReadTimeout } from '../../src/utils/withReadTimeout';
 
 type FeedSortKey = 'following' | 'explore' | 'coaches';
+type FeedSection = 'stories' | 'posts' | 'coaches';
 
 const TRENDING_TOPICS = [
   { label: 'Trending', keyword: '', accent: Palette.secondary },
@@ -48,6 +49,7 @@ export default function DiscoverHomeScreen() {
 function DiscoverHomeContent() {
   const { colors, isDark } = useTheme();
   const { user } = useAuth();
+  const userId = user?.uid;
   const { showToast } = useToast();
   const router = useRouter();
 
@@ -59,17 +61,29 @@ function DiscoverHomeContent() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [partialError, setPartialError] = useState<string[]>([]);
+  const [partialError, setPartialError] = useState<FeedSection[]>([]);
+  const [retryingSections, setRetryingSections] = useState<FeedSection[]>([]);
   const [sharePost, setSharePost] = useState<PostItem | null>(null);
   const requestId = useRef(0);
+  const sectionRequestIds = useRef<Record<FeedSection, number>>({ stories: 0, posts: 0, coaches: 0 });
   const pendingActions = useRef(new Set<string>());
+  const hasPosts = useRef(posts.length > 0);
+
+  useEffect(() => {
+    hasPosts.current = posts.length > 0;
+  }, [posts.length]);
 
   const loadFeed = useCallback(
     async (isRefresh = false) => {
-      if (!user) return;
+      if (!userId) return;
       const currentRequest = ++requestId.current;
+      const sectionRequests: Record<FeedSection, number> = {
+        stories: ++sectionRequestIds.current.stories,
+        posts: ++sectionRequestIds.current.posts,
+        coaches: ++sectionRequestIds.current.coaches,
+      };
       if (isRefresh) setRefreshing(true);
-      else if (posts.length === 0) setLoading(true);
+      else if (!hasPosts.current) setLoading(true);
       setErrorMsg(null);
       try {
         const [storiesData, postsData, coachData] = await Promise.allSettled([
@@ -78,14 +92,20 @@ function DiscoverHomeContent() {
           withReadTimeout(LiveApi.getCoaches()),
         ]);
         if (currentRequest !== requestId.current) return;
-        const failures: string[] = [];
-        if (storiesData.status === 'fulfilled') setStories(storiesData.value);
-        else failures.push('stories');
-        if (postsData.status === 'fulfilled') setPosts(postsData.value);
-        else { failures.push('posts'); setErrorMsg('Unable to refresh posts.'); }
-        if (coachData.status === 'fulfilled') setCoaches(coachData.value);
-        else failures.push('coaches');
-        setPartialError(failures);
+        const applySectionResult = <T,>(section: FeedSection, result: PromiseSettledResult<T>, apply: (value: T) => void) => {
+          if (sectionRequestIds.current[section] !== sectionRequests[section]) return;
+          if (result.status === 'fulfilled') {
+            apply(result.value);
+            setPartialError((prev) => prev.filter((item) => item !== section));
+            if (section === 'posts') setErrorMsg(null);
+          } else {
+            setPartialError((prev) => prev.includes(section) ? prev : [...prev, section]);
+            if (section === 'posts') setErrorMsg('Unable to refresh posts.');
+          }
+        };
+        applySectionResult('stories', storiesData, setStories);
+        applySectionResult('posts', postsData, setPosts);
+        applySectionResult('coaches', coachData, setCoaches);
       } catch (err) {
         if (currentRequest !== requestId.current) return;
         const msg = err instanceof Error ? err.message : 'Unable to load Discover feed';
@@ -97,15 +117,17 @@ function DiscoverHomeContent() {
         }
       }
     },
-    [user?.uid, sortBy]
+    [userId, sortBy]
   );
 
   useEffect(() => {
-    if (user) {
+    if (userId) {
+      // The async request owns loading/error state for this screen.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       void loadFeed();
     }
     return () => { requestId.current += 1; };
-  }, [user, loadFeed]);
+  }, [userId, loadFeed]);
 
   const visiblePosts = useMemo(() => {
     if (!selectedTopic) return posts;
@@ -116,6 +138,38 @@ function DiscoverHomeContent() {
         (p.tags || '').toLowerCase().includes(kw)
     );
   }, [posts, selectedTopic]);
+
+  const retrySection = useCallback(async (section: FeedSection) => {
+    const sectionRequest = ++sectionRequestIds.current[section];
+    const requestAtStart = requestId.current;
+    setRetryingSections((prev) => prev.includes(section) ? prev : [...prev, section]);
+    try {
+      if (section === 'stories') {
+        const value = await withReadTimeout(LiveApi.getStories());
+        if (sectionRequestIds.current.stories !== sectionRequest) return;
+        setStories(value);
+      } else if (section === 'posts') {
+        const value = await withReadTimeout(LiveApi.getPostsFeed({ type: 'mixed', sort: sortBy, limit: 30 }));
+        if (sectionRequestIds.current.posts !== sectionRequest) return;
+        setPosts(value);
+        setErrorMsg(null);
+      } else {
+        const value = await withReadTimeout(LiveApi.getCoaches());
+        if (sectionRequestIds.current.coaches !== sectionRequest) return;
+        setCoaches(value);
+      }
+      setPartialError((prev) => prev.filter((item) => item !== section));
+    } catch {
+      if (sectionRequestIds.current[section] === sectionRequest) {
+        setPartialError((prev) => prev.includes(section) ? prev : [...prev, section]);
+        if (section === 'posts') setErrorMsg('Unable to refresh posts.');
+      }
+    } finally {
+      if (sectionRequestIds.current[section] === sectionRequest || requestId.current !== requestAtStart) {
+        setRetryingSections((prev) => prev.filter((item) => item !== section));
+      }
+    }
+  }, [sortBy]);
 
   const handleToggleLike = async (post: PostItem) => {
     const key = `like:${post.id}`;
@@ -250,9 +304,21 @@ function DiscoverHomeContent() {
           }
           ListHeaderComponent={
             <View style={{ gap: 10, marginBottom: 10 }}>
-              {partialError.length > 0 && <Pressable accessibilityRole="button" onPress={() => { void loadFeed(true); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}>
-                <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>Could not refresh {partialError.join(', ')}. Tap to retry.</Text>
-              </Pressable>}
+              {partialError.map((section) => (
+                <Pressable
+                  key={section}
+                  accessibilityRole="button"
+                  accessibilityLabel={retryingSections.includes(section) ? `Retrying ${section}` : `Retry ${section}`}
+                  accessibilityState={{ disabled: retryingSections.includes(section), busy: retryingSections.includes(section) }}
+                  disabled={retryingSections.includes(section)}
+                  onPress={() => { void retrySection(section); }}
+                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}
+                >
+                  <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>
+                    {retryingSections.includes(section) ? `Retrying ${section}…` : `Could not refresh ${section}. Tap to retry.`}
+                  </Text>
+                </Pressable>
+              ))}
               <StoryBar
                 stories={stories}
                 onAddStory={() => router.push({ pathname: '/new-post', params: { mode: 'story' } })}
