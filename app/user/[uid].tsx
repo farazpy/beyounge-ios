@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme/ThemeContext';
+import { useAuth } from '../../src/state/AuthContext';
 import { useToast } from '../../src/state/ToastContext';
 import { LiveApi } from '../../src/services/apiClient';
 import { PublicUserResponse, PostItem, getEffectiveAvatar } from '../../src/types/models';
@@ -15,7 +16,8 @@ import { withReadTimeout } from '../../src/utils/withReadTimeout';
 
 export default function PublicUserProfileScreen() {
   const { uid } = useLocalSearchParams<{ uid: string }>();
-  return <PublicUserProfileContent key={uid || 'missing'} uid={uid} />;
+  const { user } = useAuth();
+  return <PublicUserProfileContent key={`${user?.uid || 'signed-out'}:${uid || 'missing'}`} uid={uid} />;
 }
 
 function PublicUserProfileContent({ uid }: { uid?: string }) {
@@ -31,7 +33,7 @@ function PublicUserProfileContent({ uid }: { uid?: string }) {
   const pending = useRef(false);
   const loadVersion = useRef(0);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!uid) { setLoadError(true); setLoading(false); return; }
     const current = ++loadVersion.current;
     setLoading(true);
@@ -46,17 +48,19 @@ function PublicUserProfileContent({ uid }: { uid?: string }) {
       } catch {
         if (current === loadVersion.current) setPostsError(true);
       }
-    } catch (err) {
+    } catch {
       if (current === loadVersion.current) setLoadError(true);
     } finally {
       if (current === loadVersion.current) setLoading(false);
     }
-  };
+  }, [uid]);
 
   useEffect(() => {
-    load();
+    // The async profile request owns this screen's loading and error state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
     return () => { loadVersion.current += 1; };
-  }, [uid]);
+  }, [load]);
 
   const handleFollowToggle = async () => {
     if (!data || pending.current) return;

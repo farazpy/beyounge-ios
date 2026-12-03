@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/theme/ThemeContext';
+import { useAuth } from '../src/state/AuthContext';
 import { LiveApi } from '../src/services/apiClient';
 import { PostItem } from '../src/types/models';
 import { GlassCard } from '../src/components/GlassCard';
@@ -11,6 +12,11 @@ import { DumbbellLoadingIndicator } from '../src/components/DumbbellLoadingIndic
 import { withReadTimeout } from '../src/utils/withReadTimeout';
 
 export default function SavedPostsScreen() {
+  const { user } = useAuth();
+  return <SavedPostsContent key={user?.uid || 'signed-out'} />;
+}
+
+function SavedPostsContent() {
   const { colors } = useTheme();
   const router = useRouter();
   const [posts, setPosts] = useState<PostItem[]>([]);

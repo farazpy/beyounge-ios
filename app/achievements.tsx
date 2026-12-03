@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/theme/ThemeContext';
+import { useAuth } from '../src/state/AuthContext';
 import { Palette } from '../src/theme/colors';
 import { LiveApi } from '../src/services/apiClient';
 import { UserAchievement } from '../src/types/models';
@@ -12,6 +13,11 @@ import { DumbbellLoadingIndicator } from '../src/components/DumbbellLoadingIndic
 import { withReadTimeout } from '../src/utils/withReadTimeout';
 
 export default function AchievementsScreen() {
+  const { user } = useAuth();
+  return <AchievementsContent key={user?.uid || 'signed-out'} />;
+}
+
+function AchievementsContent() {
   const { colors } = useTheme();
   const router = useRouter();
   const [items, setItems] = useState<UserAchievement[]>([]);
@@ -21,6 +27,8 @@ export default function AchievementsScreen() {
 
   useEffect(() => {
     let active = true;
+    // The fetch owns the initial loading/error transition.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(false);
     withReadTimeout(LiveApi.getAchievements())

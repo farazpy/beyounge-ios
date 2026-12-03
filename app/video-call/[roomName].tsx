@@ -5,15 +5,17 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Palette } from '../../src/theme/colors';
 import Constants from 'expo-constants';
+import { useAuth } from '../../src/state/AuthContext';
 
 export default function VideoCallScreen() {
   const { roomName } = useLocalSearchParams<{ roomName: string }>();
   const router = useRouter();
+  const { user } = useAuth();
 
   // Expo Go does not contain LiveKit's native WebRTC modules.
   if (Constants.appOwnership !== 'expo' && roomName) {
     const NativeCall = require('../../src/components/NativeVideoCall').NativeVideoCall;
-    return <NativeCall key={roomName} roomName={roomName} onLeave={() => router.back()} />;
+    return <NativeCall key={`${user?.uid || 'signed-out'}:${roomName}`} roomName={roomName} onLeave={() => router.back()} />;
   }
 
   return (

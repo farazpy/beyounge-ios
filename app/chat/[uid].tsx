@@ -30,7 +30,8 @@ import { parseScheduledMeeting } from '../../src/utils/scheduledMeeting';
 
 export default function ChatThreadScreen() {
   const { uid } = useLocalSearchParams<{ uid: string }>();
-  return <ChatThreadContent key={uid || 'missing'} uid={uid} />;
+  const { user } = useAuth();
+  return <ChatThreadContent key={`${user?.uid || 'signed-out'}:${uid || 'missing'}`} uid={uid} />;
 }
 
 function ChatThreadContent({ uid }: { uid?: string }) {
