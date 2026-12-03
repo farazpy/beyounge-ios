@@ -229,10 +229,10 @@ export const LiveApi = {
     return data.activities;
   },
 
-  async logActivity(eventType: string, metadata: Record<string, unknown>): Promise<void> {
+  async logActivity(eventType: string, metadata: Record<string, unknown>, requestId?: string): Promise<void> {
     await authFetch('/v1/activities', {
       method: 'POST',
-      body: JSON.stringify({ eventType, metadata }),
+      body: JSON.stringify({ eventType, metadata, requestId }),
     });
   },
 

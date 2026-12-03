@@ -267,7 +267,7 @@ export function FitnessProvider({ children }: { children: React.ReactNode }) {
         name: input.name,
         calories: input.calories ?? 0,
         amountMl: input.amountMl ?? 0,
-      }).catch(() => {});
+      }, requestId).catch(() => {});
       await refreshAll();
     } catch (err) {
       throw err;
@@ -289,7 +289,7 @@ export function FitnessProvider({ children }: { children: React.ReactNode }) {
       await LiveApi.logActivity('WORKOUT_COMPLETED', {
         title: input.title,
         durationSeconds: input.durationSeconds,
-      }).catch(() => {});
+      }, requestId).catch(() => {});
       await refreshAll();
     } catch (err) {
       throw err;
