@@ -24,6 +24,7 @@ import { MusicTrack, UserProfile } from '../src/types/models';
 import { GlassCard } from '../src/components/GlassCard';
 import { PrimaryButton } from '../src/components/PrimaryButton';
 import { MusicPickerBottomSheet } from '../src/components/MusicPickerBottomSheet';
+import { clearPendingRequestId, getPendingRequestId, PendingRequest } from '../src/utils/requestId';
 
 type ComposerMode = 'post' | 'reel' | 'story';
 
@@ -61,6 +62,7 @@ function NewPostContent() {
   const [savingDraft, setSavingDraft] = useState(false);
   const savePending = useRef(false);
   const publishPending = useRef(false);
+  const postRequest = useRef<PendingRequest | null>(null);
   const uploadPending = useRef(false);
   const formDisabled = draftLoading || draftError || savingDraft || submitting;
 
@@ -205,17 +207,20 @@ function NewPostContent() {
 
     publishPending.current = true;
     setSubmitting(true);
+    const postInput = {
+      content: content.trim(),
+      imageUrl,
+      videoUrl,
+      postType: mode,
+      privacy,
+      tags: tags.trim(),
+      commentsEnabled,
+      musicTrack,
+    } as const;
+    const requestId = getPendingRequestId(postRequest, JSON.stringify(postInput));
     try {
-      await LiveApi.createPost({
-        content: content.trim(),
-        imageUrl,
-        videoUrl,
-        postType: mode,
-        privacy,
-        tags: tags.trim(),
-        commentsEnabled,
-        musicTrack,
-      });
+      await LiveApi.createPost(postInput, requestId);
+      clearPendingRequestId(postRequest, requestId);
       if (draftId && user?.uid) {
         try {
           await DraftsStorage.remove(user.uid, draftId);

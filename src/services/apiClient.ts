@@ -363,10 +363,10 @@ export const LiveApi = {
     tags?: string;
     commentsEnabled?: boolean;
     musicTrack?: MusicTrack | null;
-  }): Promise<{ id: string; timestamp: number }> {
+  }, requestId?: string): Promise<{ id: string; timestamp: number }> {
     return authFetch<{ id: string; timestamp: number }>('/v1/posts', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, requestId }),
     });
   },
 
