@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import * as Crypto from 'expo-crypto';
 import {
   FlatList,
   Image,
@@ -47,6 +48,7 @@ function PostShareContent({
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const pending = useRef(new Set<string>());
+  const sendAttempts = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!profile?.uid) return;
@@ -74,10 +76,14 @@ function PostShareContent({
     if (pending.current.has(key)) return;
     pending.current.add(key);
     try {
+      const messageId = sendAttempts.current.get(key) || Crypto.randomUUID();
+      sendAttempts.current.set(key, messageId);
       await LiveApi.sendMessageTo(target.uid, {
         content: `Shared @${post.username}'s post: "${(post.content || '').slice(0, 80)}"\n${deepLink}`,
         mediaUrl: post.imageUrl || undefined,
+        messageId,
       });
+      sendAttempts.current.delete(key);
       await LiveApi.recordPostShare(post.id).catch(() => {});
       setSentIds((prev) => ({ ...prev, [target.uid]: true }));
       onShared?.(post);

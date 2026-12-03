@@ -63,6 +63,7 @@ function ChatThreadContent({ uid }: { uid?: string }) {
   const threadLoading = useRef(false);
   const sendPending = useRef(false);
   const sendAttempt = useRef<{ id: string; content: string; media: string } | null>(null);
+  const callInviteAttempt = useRef<{ id: string; room: string } | null>(null);
   const callPending = useRef(false);
   const messageList = useRef<FlatList<DirectMessage>>(null);
   const scrollOnNextContent = useRef(true);
@@ -79,7 +80,14 @@ function ChatThreadContent({ uid }: { uid?: string }) {
     callPending.current = true;
     setStartingCall(true);
     try {
-      const invitation = await LiveApi.sendMessageTo(uid, { content: `[1:1 Video Call:${callRoom}]` });
+      if (!callInviteAttempt.current || callInviteAttempt.current.room !== callRoom) {
+        callInviteAttempt.current = { id: Crypto.randomUUID(), room: callRoom };
+      }
+      const invitation = await LiveApi.sendMessageTo(uid, {
+        content: `[1:1 Video Call:${callRoom}]`,
+        messageId: callInviteAttempt.current.id,
+      });
+      callInviteAttempt.current = null;
       threadRequest.current += 1;
       scrollOnNextContent.current = true;
       setLoadingThread(false);
