@@ -725,10 +725,10 @@ export const LiveApi = {
     });
   },
 
-  async requestCoachWithdrawal(amountInr: number): Promise<void> {
+  async requestCoachWithdrawal(amountInr: number, requestId: string): Promise<void> {
     await authFetch('/v1/coach-portal/withdraw', {
       method: 'POST',
-      body: JSON.stringify({ amountInr }),
+      body: JSON.stringify({ amountInr, requestId }),
     });
   },
 

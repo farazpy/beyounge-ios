@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import { useTheme } from '../../theme/ThemeContext';
 import { Palette } from '../../theme/colors';
 import { LiveApi } from '../../services/apiClient';
+import { useAuth } from '../../state/AuthContext';
 import { useToast } from '../../state/ToastContext';
 import { CoachPortalOverview } from '../../types/models';
 import { GlassCard } from '../GlassCard';
@@ -10,7 +13,13 @@ import { PrimaryButton } from '../PrimaryButton';
 import { withReadTimeout } from '../../utils/withReadTimeout';
 
 export function CoachEarningsPortalView() {
+  const { user } = useAuth();
+  return <CoachEarningsPortalContent key={user?.uid || 'signed-out'} />;
+}
+
+function CoachEarningsPortalContent() {
   const { colors } = useTheme();
+  const { user } = useAuth();
   const { showToast } = useToast();
   const [data, setData] = useState<CoachPortalOverview | null>(null);
   const [amount, setAmount] = useState('500');
@@ -18,7 +27,12 @@ export function CoachEarningsPortalView() {
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const pending = useRef(false);
+  const payoutRequest = useRef<{ requestId: string; amountPaise: number } | null>(null);
+  const [pendingPayout, setPendingPayout] = useState<{ requestId: string; amountPaise: number } | null>(null);
+  const [pendingPayoutReady, setPendingPayoutReady] = useState(!user?.uid);
+  const [pendingPayoutReadError, setPendingPayoutReadError] = useState(false);
   const requestId = useRef(0);
+  const payoutStorageKey = user?.uid ? `beyounge_pending_withdrawal_${user.uid}` : '';
 
   const load = () => {
     const id = ++requestId.current;
@@ -32,6 +46,22 @@ export function CoachEarningsPortalView() {
     load();
     return () => { requestId.current += 1; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!payoutStorageKey) return () => { active = false; };
+    AsyncStorage.getItem(payoutStorageKey).then((raw) => {
+      if (!active || !raw) return;
+      const parsed = JSON.parse(raw) as { requestId?: unknown; amountPaise?: unknown };
+      if (typeof parsed.requestId !== 'string' || !Number.isSafeInteger(Number(parsed.amountPaise))) return;
+      const request = { requestId: parsed.requestId, amountPaise: Number(parsed.amountPaise) };
+      payoutRequest.current = request;
+      setPendingPayout(request);
+      setAmount((request.amountPaise / 100).toFixed(2));
+    }).catch(() => { if (active) setPendingPayoutReadError(true); })
+      .finally(() => { if (active) setPendingPayoutReady(true); });
+    return () => { active = false; };
+  }, [payoutStorageKey]);
 
   const handleWithdraw = async () => {
     const val = Number(amount);
@@ -47,13 +77,45 @@ export function CoachEarningsPortalView() {
     pending.current = true;
     setSubmitting(true);
     try {
-      await LiveApi.requestCoachWithdrawal(val);
+      if (!user?.uid || !payoutStorageKey || pendingPayoutReadError || !pendingPayoutReady) {
+        throw new Error('Payout safety checks are not ready. Refresh and try again.');
+      }
+      let request = payoutRequest.current;
+      const requestedPaise = Math.round(val * 100);
+      if (request && request.amountPaise !== requestedPaise) {
+        showToast('A payout is awaiting confirmation. Retry the same amount before starting another request.', 'error', true);
+        return;
+      }
+      if (!request) {
+        request = { requestId: Crypto.randomUUID(), amountPaise: requestedPaise };
+        payoutRequest.current = request;
+        setPendingPayout(request);
+        try {
+          await AsyncStorage.setItem(payoutStorageKey, JSON.stringify(request));
+        } catch {
+          payoutRequest.current = null;
+          setPendingPayout(null);
+          throw new Error('Could not prepare a safe payout retry. Please try again.');
+        }
+      }
+      await LiveApi.requestCoachWithdrawal(val, request.requestId);
+      try {
+        await AsyncStorage.removeItem(payoutStorageKey);
+      } catch {
+        setLoadError(true);
+        showToast('Payout confirmed. Refresh history before requesting another payout.', 'info', true);
+        setLoading(true);
+        await load();
+        return;
+      }
+      payoutRequest.current = null;
+      setPendingPayout(null);
       showToast('Payout request queued!', 'success');
       setLoading(true);
       await load();
-    } catch {
+    } catch (error) {
       setLoadError(true);
-      showToast('Could not confirm the payout request. Refresh and check withdrawal history before retrying.', 'error', true);
+      showToast(error instanceof Error ? error.message : 'Could not confirm the payout request. Refresh and check withdrawal history before retrying.', 'error', true);
     } finally {
       pending.current = false;
       setSubmitting(false);
@@ -80,15 +142,18 @@ export function CoachEarningsPortalView() {
 
       <GlassCard style={styles.card}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Request Payout (INR)</Text>
+        {pendingPayout ? <Text accessibilityLiveRegion="polite" style={{ color: colors.textSecondary, fontSize: 12 }}>A payout request is awaiting confirmation. Retry ₹{(pendingPayout.amountPaise / 100).toFixed(2)} to confirm it safely.</Text> : null}
+        {pendingPayoutReadError ? <Text accessibilityLiveRegion="polite" style={{ color: Palette.red, fontSize: 12 }}>Could not check for an earlier payout request. Refresh before submitting.</Text> : null}
         <TextInput
           value={amount}
           onChangeText={setAmount}
+          editable={!pendingPayout && pendingPayoutReady && !pendingPayoutReadError}
           keyboardType="numeric"
           placeholder="Amount in INR"
           placeholderTextColor={colors.textTertiary}
           style={[styles.input, { color: colors.text, borderColor: colors.border }]}
         />
-        <PrimaryButton title="Request Payout" onPress={handleWithdraw} loading={submitting} disabled={!data || loadError || loading} />
+        <PrimaryButton title={pendingPayout ? 'Confirm Previous Request' : 'Request Payout'} onPress={handleWithdraw} loading={submitting} disabled={!data || loadError || loading || !pendingPayoutReady || pendingPayoutReadError} />
       </GlassCard>
 
       <GlassCard style={styles.card}>
