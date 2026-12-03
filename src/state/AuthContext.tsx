@@ -150,38 +150,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const auth = getFirebaseAuth();
-    if (!auth) {
-      setIsLoading(false);
-      return;
-    }
-
     let active = true;
     let authChange = 0;
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      const change = ++authChange;
-      setUser(fbUser);
-      setProfile(null);
-      setLocalPasswordSet(false);
-      if (fbUser) {
-        setIsLoading(true);
-        try {
-          const [loaded, localPass] = await Promise.all([
-            withReadTimeout(LiveApi.getMe()),
-            withReadTimeout(AsyncStorage.getItem(`${PASSWORD_SET_PREFIX}${fbUser.uid}`)).catch(() => null),
-          ]);
-          if (!active || change !== authChange) return;
-          setProfile(loaded);
-          setLocalPasswordSet(localPass === 'true');
-        } catch {
-          if (!active || change !== authChange) return;
-          setProfile(null);
-        }
-      } else {
+    let unsubscribe = () => {};
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      const auth = getFirebaseAuth();
+      if (!auth) {
+        setIsLoading(false);
+        return;
+      }
+      unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+        const change = ++authChange;
+        setUser(fbUser);
         setProfile(null);
         setLocalPasswordSet(false);
-      }
-      if (active && change === authChange) setIsLoading(false);
+        if (fbUser) {
+          setIsLoading(true);
+          try {
+            const [loaded, localPass] = await Promise.all([
+              withReadTimeout(LiveApi.getMe()),
+              withReadTimeout(AsyncStorage.getItem(`${PASSWORD_SET_PREFIX}${fbUser.uid}`)).catch(() => null),
+            ]);
+            if (!active || change !== authChange) return;
+            setProfile(loaded);
+            setLocalPasswordSet(localPass === 'true');
+          } catch {
+            if (!active || change !== authChange) return;
+            setProfile(null);
+          }
+        }
+        if (active && change === authChange) setIsLoading(false);
+      });
     });
 
     return () => { active = false; authChange += 1; unsubscribe(); };
@@ -211,7 +211,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         'Firebase keys are missing in .env. Add your Firebase API Key & App ID to connect live.'
       );
     }
-    await signInWithEmailAndPassword(auth, email.trim(), password);
+    let identifier = email.trim();
+    if (!identifier.includes('@')) {
+      const baseUrl = AppConfig.backendApiBaseUrl.trim().replace(/\/+$/, '');
+      if (!baseUrl) throw new Error('Username sign-in is unavailable. Use your account email.');
+      if (!/^https:\/\//i.test(baseUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?:\/|$)/i.test(baseUrl)) throw new Error('Username sign-in requires a secure backend connection.');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const response = await fetch(`${baseUrl}/v1/auth/resolve-username`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: identifier, password }),
+          signal: controller.signal,
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok || typeof body.email !== 'string') throw new Error(typeof body.error === 'string' ? body.error : 'Could not sign in. Please try again.');
+        identifier = body.email;
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error('Sign-in timed out. Check your connection and try again.');
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    await signInWithEmailAndPassword(auth, identifier, password);
   };
 
   const signUp = async (email: string, password: string, displayName: string) => {

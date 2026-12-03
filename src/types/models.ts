@@ -340,6 +340,7 @@ export interface AiHubResponse {
 export interface CoachSummary extends UserProfile {
   avgRating: number;
   reviewCount: number;
+  specialization?: string;
 }
 
 export interface ConsultationSlot {

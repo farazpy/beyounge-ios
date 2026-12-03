@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -47,8 +47,8 @@ function CoachesMarketplaceContent() {
   const requestId = useRef(0);
   const selectedTabManually = useRef(false);
 
-  const loadCoaches = async (isRefresh = false) => {
-    if (!user) return;
+  const loadCoaches = useCallback(async (isRefresh = false) => {
+    if (!user?.uid) return;
     const current = ++requestId.current;
     if (isRefresh) setRefreshing(true);
     try {
@@ -71,19 +71,18 @@ function CoachesMarketplaceContent() {
     } finally {
       if (current === requestId.current) { setLoading(false); setRefreshing(false); }
     }
-  };
+  }, [user?.uid]);
 
   useEffect(() => {
-    if (user && !isCoach) {
-      void loadCoaches();
-    }
-    return () => { requestId.current += 1; };
-  }, [user?.uid, isCoach]);
+    let active = true;
+    if (!isCoach) void Promise.resolve().then(() => { if (active) void loadCoaches(); });
+    return () => { active = false; requestId.current += 1; };
+  }, [loadCoaches, isCoach]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return coaches.filter((c) => {
-      const text = `${c.displayName || ''} ${c.username || ''} ${c.bio || ''} ${c.fitnessGoal || ''}`.toLowerCase();
+      const text = `${c.displayName || ''} ${c.username || ''} ${c.bio || ''} ${c.fitnessGoal || ''} ${c.specialization || ''}`.toLowerCase();
       if (q && !text.includes(q)) return false;
       if (selectedSpecialty !== 'All' && !text.includes(selectedSpecialty.toLowerCase())) {
         return false;
@@ -263,7 +262,7 @@ function CoachesMarketplaceContent() {
                         )}
                       </View>
                       <Text numberOfLines={2} style={[styles.bio, { color: colors.textSecondary }]}>
-                        {coach.bio || coach.fitnessGoal || 'Beyounge coach'}
+                        {coach.specialization || coach.bio || coach.fitnessGoal || 'Beyounge coach'}
                       </Text>
                       <View style={styles.metaRow}>
                         <Ionicons name="star" size={13} color={Palette.orange} />

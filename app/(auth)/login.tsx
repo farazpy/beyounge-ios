@@ -43,6 +43,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const authPending = useRef(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
 
@@ -51,6 +52,7 @@ export default function LoginScreen() {
     iosClientId: AppConfig.googleIosClientId || AppConfig.googleWebClientId,
     androidClientId: AppConfig.googleWebClientId,
   });
+  const handledGoogleResponse = useRef<typeof googleResponse | null>(null);
 
   useEffect(() => {
     if (Platform.OS === 'ios') {
@@ -61,15 +63,17 @@ export default function LoginScreen() {
   }, []);
 
   useEffect(() => {
+    if (!googleResponse || handledGoogleResponse.current === googleResponse) return;
+    handledGoogleResponse.current = googleResponse;
     if (googleResponse?.type === 'success') {
       const idToken = googleResponse.params?.id_token;
       if (idToken) {
-        setLoading(true);
-        signInWithGoogleIdToken(idToken)
-          .catch((err) => {
-            showToast(err instanceof Error ? err.message : 'Google sign-in failed', 'error', true);
-          })
-          .finally(() => setLoading(false));
+        void Promise.resolve().then(async () => {
+          setLoading(true);
+          try { await signInWithGoogleIdToken(idToken); }
+          catch (err) { showToast(err instanceof Error ? err.message : 'Google sign-in failed', 'error', true); }
+          finally { setLoading(false); }
+        });
       } else {
         showToast('Google sign-in did not return an identity token. Please try again.', 'error');
       }
@@ -81,15 +85,22 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     if (authPending.current || loading) return;
     if (!email.trim() || !password) {
-      showToast('Enter your email and password to sign in.', 'error');
+      setLoginError('Enter your email or username and password to sign in.');
       return;
     }
+    setLoginError('');
     authPending.current = true;
     setLoading(true);
     try {
       await signIn(email, password);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Sign in failed.', 'error', true);
+      const code = (err as { code?: string })?.code;
+      const message = code === 'auth/invalid-email' ? 'Enter a valid email address or username.'
+        : code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' ? 'Incorrect email, username, or password.'
+        : code === 'auth/too-many-requests' ? 'Too many attempts. Please try again later or reset your password.'
+        : code === 'auth/network-request-failed' ? 'Could not connect. Check your internet connection and try again.'
+        : err instanceof Error ? err.message : 'Sign in failed. Please try again.';
+      setLoginError(message);
     } finally {
       authPending.current = false;
       setLoading(false);
@@ -190,13 +201,15 @@ export default function LoginScreen() {
           )}
 
           <GlassCard style={styles.formCard}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Email</Text>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>Email or username</Text>
             <TextInput
               value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
+              onChangeText={(value) => { setEmail(value); if (loginError) setLoginError(''); }}
+              placeholder="Email or username"
               placeholderTextColor={colors.textTertiary}
               autoCapitalize="none"
+              autoCorrect={false}
+              textContentType="username"
               keyboardType="email-address"
               style={[
                 styles.input,
@@ -222,7 +235,7 @@ export default function LoginScreen() {
             >
               <TextInput
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(value) => { setPassword(value); if (loginError) setLoginError(''); }}
                 placeholder="Enter password"
                 placeholderTextColor={colors.textTertiary}
                 secureTextEntry={!showPassword}
@@ -236,6 +249,8 @@ export default function LoginScreen() {
                 />
               </Pressable>
             </View>
+
+            {loginError ? <Text accessibilityLiveRegion="polite" style={{ color: '#DC3545', fontSize: 13, lineHeight: 19, marginTop: 12 }}>{loginError}</Text> : null}
 
             <Link href="/(auth)/forgot-password" asChild>
               <Pressable style={styles.forgotBtn}>
