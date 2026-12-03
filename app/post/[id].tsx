@@ -33,7 +33,8 @@ const REPORT_REASONS = ['Spam or Scam', 'Harassment', 'Inappropriate Content', '
 
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <PostDetailContent key={id || 'missing'} id={id} />;
+  const { user } = useAuth();
+  return <PostDetailContent key={`${user?.uid || 'signed-out'}:${id || 'missing'}`} id={id} />;
 }
 
 function PostDetailContent({ id }: { id?: string }) {
@@ -67,6 +68,8 @@ function PostDetailContent({ id }: { id?: string }) {
   const [shareTarget, setShareTarget] = useState<PostItem | null>(null);
 
   useEffect(() => {
+    // Post loading/error state is owned by this request effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!id) { setLoading(false); setLoadError(true); return; }
     let active = true;
     setLoading(true);

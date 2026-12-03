@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme/ThemeContext';
+import { useAuth } from '../../src/state/AuthContext';
 import { useToast } from '../../src/state/ToastContext';
 import { LiveApi } from '../../src/services/apiClient';
 import { Palette } from '../../src/theme/colors';
@@ -13,7 +14,8 @@ import { withReadTimeout } from '../../src/utils/withReadTimeout';
 
 export default function CoachClientCareScreen() {
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
-  return <CoachClientCareEditor key={memberId || 'missing'} memberId={memberId} />;
+  const { user } = useAuth();
+  return <CoachClientCareEditor key={`${user?.uid || 'signed-out'}:${memberId || 'missing'}`} memberId={memberId} />;
 }
 
 function CoachClientCareEditor({ memberId }: { memberId?: string }) {

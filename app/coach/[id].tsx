@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme/ThemeContext';
+import { useAuth } from '../../src/state/AuthContext';
 import { useToast } from '../../src/state/ToastContext';
 import { LiveApi } from '../../src/services/apiClient';
 import {
@@ -28,6 +29,11 @@ import { withReadTimeout } from '../../src/utils/withReadTimeout';
 
 export default function CoachDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  return <CoachDetailContent key={`${user?.uid || 'signed-out'}:${id || 'missing'}`} id={id} />;
+}
+
+function CoachDetailContent({ id }: { id?: string }) {
   const { colors } = useTheme();
   const { showToast } = useToast();
   const router = useRouter();
@@ -48,6 +54,14 @@ export default function CoachDetailScreen() {
   const [requestNote, setRequestNote] = useState('');
   const [reviewText, setReviewText] = useState('');
   const [reviewStars, setReviewStars] = useState(5);
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
+
+  useEffect(() => {
+    const refreshClock = () => setCurrentTime(Date.now());
+    const initial = setTimeout(refreshClock, 0);
+    const timer = setInterval(refreshClock, 30000);
+    return () => { clearTimeout(initial); clearInterval(timer); };
+  }, []);
 
   const load = useCallback(async () => {
     if (!id) {
@@ -73,6 +87,8 @@ export default function CoachDetailScreen() {
   }, [id]);
 
   useEffect(() => {
+    // Loading and retry state are owned by this async coach fetch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
     return () => { loadVersion.current += 1; };
   }, [load]);
@@ -225,7 +241,7 @@ export default function CoachDetailScreen() {
                     {new Date(Number(slot.start_ms)).toLocaleString()}
                   </Text>
                 </View>
-                {['OPEN', 'AVAILABLE'].includes(String(slot.status).toUpperCase()) && Number(slot.start_ms) > Date.now() ? (
+                {currentTime !== null && ['OPEN', 'AVAILABLE'].includes(String(slot.status).toUpperCase()) && Number(slot.start_ms) > currentTime ? (
                   <Pressable
                     onPress={() => handleBookSlot(slot)}
                     disabled={bookingId !== null}

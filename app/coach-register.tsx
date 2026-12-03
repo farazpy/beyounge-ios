@@ -13,6 +13,11 @@ import { GlassCard } from '../src/components/GlassCard';
 import { PrimaryButton } from '../src/components/PrimaryButton';
 
 export default function CoachRegisterScreen() {
+  const { profile } = useAuth();
+  return <CoachRegisterContent key={profile?.uid || 'signed-out'} />;
+}
+
+function CoachRegisterContent() {
   const { colors } = useTheme();
   const { profile } = useAuth();
   const { showToast } = useToast();
