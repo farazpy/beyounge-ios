@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as Crypto from 'expo-crypto';
 import { useTheme } from '../theme/ThemeContext';
 import { useFitness } from '../state/FitnessContext';
 import { useToast } from '../state/ToastContext';
@@ -41,6 +42,7 @@ export function VoiceWorkoutLoggerSheet({
   const [saving, setSaving] = useState(false);
   const parsePending = useRef(false);
   const savePending = useRef(false);
+  const workoutRequestId = useRef<string | null>(null);
   const parseVersion = useRef(0);
   const openVersion = useRef(0);
   const [parsed, setParsed] = useState<{
@@ -56,6 +58,7 @@ export function VoiceWorkoutLoggerSheet({
 
   const updateText = (next: string) => {
     parseVersion.current += 1;
+    workoutRequestId.current = null;
     setText(next);
     setParsed(null);
   };
@@ -71,7 +74,10 @@ export function VoiceWorkoutLoggerSheet({
     setParsing(true);
     try {
       const workout = await withReadTimeout(LiveApi.parseWorkoutText(text.trim()));
-      if (version === parseVersion.current) setParsed(workout);
+      if (version === parseVersion.current) {
+        setParsed(workout);
+        if (!workoutRequestId.current) workoutRequestId.current = Crypto.randomUUID();
+      }
     } catch (err) {
       if (version === parseVersion.current) showToast(err instanceof Error ? err.message : 'Unable to parse workout', 'error');
     } finally {
@@ -97,7 +103,7 @@ export function VoiceWorkoutLoggerSheet({
             isCompleted: true,
           })),
         })),
-      });
+      }, workoutRequestId.current || (workoutRequestId.current = Crypto.randomUUID()));
       showToast('Workout logged!', 'workout');
       if (openVersion.current === version) { setText(''); setParsed(null); onClose(); }
     } catch (err) {

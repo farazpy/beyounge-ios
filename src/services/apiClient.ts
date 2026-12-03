@@ -174,10 +174,10 @@ export const LiveApi = {
     title: string;
     durationSeconds: number;
     exercises: WorkoutExerciseLog[];
-  }): Promise<WorkoutLog> {
+  }, requestId?: string): Promise<WorkoutLog> {
     const data = await authFetch<{ workout: WorkoutLog }>('/v1/workouts', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, requestId }),
     });
     return data.workout;
   },

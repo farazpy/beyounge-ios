@@ -11,6 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as Crypto from 'expo-crypto';
+import { useAuth } from '../src/state/AuthContext';
 import { useTheme } from '../src/theme/ThemeContext';
 import { useAppMode } from '../src/state/ModeContext';
 import { useFitness } from '../src/state/FitnessContext';
@@ -22,6 +24,12 @@ import { GlassCard } from '../src/components/GlassCard';
 import { PrimaryButton } from '../src/components/PrimaryButton';
 
 export default function ActiveWorkoutScreen() {
+  const { user } = useAuth();
+  const { activeWorkout } = useAppMode();
+  return <ActiveWorkoutContent key={`${user?.uid || 'signed-out'}:${activeWorkout?.startedAt || 'new'}`} />;
+}
+
+function ActiveWorkoutContent() {
   const { colors } = useTheme();
   const { activeWorkout, setActiveWorkout } = useAppMode();
   const { exercises, saveWorkout } = useFitness();
@@ -44,16 +52,15 @@ export default function ActiveWorkoutScreen() {
   ]);
   const [saving, setSaving] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState('');
-  const exerciseKeys = useRef(items.map((_, index) => index));
-  const nextExerciseKey = useRef(items.length);
   const finishPending = useRef(false);
+  const workoutRequestId = useRef<string | null>(null);
   const templatePending = useRef(false);
   const workoutStart = activeWorkout?.startedAt;
 
   useEffect(() => {
     if (!workoutStart) return;
     setActiveWorkout({ title, startedAt: workoutStart, exercises: items, restUntil });
-  }, [title, items, restUntil, workoutStart]);
+  }, [title, items, restUntil, workoutStart, setActiveWorkout]);
 
   useEffect(() => {
     const start = workoutStart || Date.now();
@@ -141,7 +148,6 @@ export default function ActiveWorkoutScreen() {
   };
 
   const addExercise = (name: string) => {
-    exerciseKeys.current.push(nextExerciseKey.current++);
     setItems((prev) => [
       ...prev,
       {
@@ -155,7 +161,6 @@ export default function ActiveWorkoutScreen() {
   };
 
   const removeExercise = (index: number) => {
-    exerciseKeys.current.splice(index, 1);
     setItems((previous) => previous.filter((_, i) => i !== index));
   };
 
@@ -193,11 +198,16 @@ export default function ActiveWorkoutScreen() {
     finishPending.current = true;
     setSaving(true);
     try {
+      if (!workoutRequestId.current) {
+        workoutRequestId.current = activeWorkout?.startedAt
+          ? `workout-${activeWorkout.startedAt}`
+          : `workout-${Crypto.randomUUID()}`;
+      }
       await saveWorkout({
         title: title.trim() || 'Workout Session',
         durationSeconds: Math.max(1, workoutStart ? Math.floor((Date.now() - workoutStart) / 1000) : elapsedSec),
         exercises: items,
-      });
+      }, workoutRequestId.current);
       setActiveWorkout(null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       showToast('Workout saved!', 'workout');
@@ -246,7 +256,7 @@ export default function ActiveWorkoutScreen() {
         />
 
         {items.map((ex, exIdx) => (
-          <GlassCard key={exerciseKeys.current[exIdx]}>
+          <GlassCard key={`${ex.exerciseName}-${exIdx}`}>
             <View style={styles.exHead}>
               <Text style={[styles.exName, { color: colors.text }]}>{ex.exerciseName}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${ex.exerciseName}`} onPress={() => removeExercise(exIdx)} hitSlop={10}>

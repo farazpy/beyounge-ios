@@ -63,7 +63,7 @@ interface FitnessContextValue {
     title: string;
     durationSeconds: number;
     exercises: WorkoutExerciseLog[];
-  }) => Promise<void>;
+  }, requestId: string) => Promise<void>;
   logManualSteps: (steps: number) => Promise<void>;
   requestStepTracking: () => Promise<'granted' | 'denied' | 'unavailable'>;
 }
@@ -169,6 +169,8 @@ export function FitnessProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshId.current += 1;
     cacheHydrated.current = false;
+    // Reset account-owned fitness data immediately when the authenticated UID changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSummary(emptySummary());
     setNutritionLogs([]);
     setWorkouts([]);
@@ -179,6 +181,8 @@ export function FitnessProvider({ children }: { children: React.ReactNode }) {
   }, [currentUid]);
 
   useEffect(() => {
+    // The initial request populates this provider's loading and error state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refreshAll().catch(() => {});
     return () => { refreshId.current += 1; };
   }, [refreshAll]);
@@ -279,9 +283,9 @@ export function FitnessProvider({ children }: { children: React.ReactNode }) {
     title: string;
     durationSeconds: number;
     exercises: WorkoutExerciseLog[];
-  }) => {
+  }, requestId: string) => {
     try {
-      await LiveApi.saveWorkout(input);
+      await LiveApi.saveWorkout(input, requestId);
       await LiveApi.logActivity('WORKOUT_COMPLETED', {
         title: input.title,
         durationSeconds: input.durationSeconds,

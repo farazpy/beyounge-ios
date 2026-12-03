@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useToast } from './ToastContext';
+import { useAuth } from './AuthContext';
 import type { WorkoutExerciseLog } from '../types/models';
 
 export type AppMode = 'DISCOVER' | 'FITME';
@@ -42,9 +43,20 @@ export function ModeProvider({ children }: { children: React.ReactNode }) {
   const [showAppTour, setShowAppTour] = useState(false);
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkoutBannerState | null>(null);
   const router = useRouter();
+  const { user } = useAuth();
   const { showToast } = useToast();
   const modeChanged = useRef(false);
   const modeWrites = useRef<Promise<void>>(Promise.resolve());
+  const workoutOwner = useRef(user?.uid || null);
+
+  useEffect(() => {
+    const nextOwner = user?.uid || null;
+    if (workoutOwner.current !== nextOwner) {
+      // Clear a workout session that belongs to the previous authenticated user.
+      setActiveWorkout(null);
+      workoutOwner.current = nextOwner;
+    }
+  }, [user?.uid]);
 
   useEffect(() => {
     let active = true;

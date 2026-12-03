@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Speech from 'expo-speech';
+import * as Crypto from 'expo-crypto';
 import { useAuth } from '../src/state/AuthContext';
 import { useFitness } from '../src/state/FitnessContext';
 import { useToast } from '../src/state/ToastContext';
@@ -35,6 +36,7 @@ function LiveExerciseContent() {
   const [setNumber, setSetNumber] = useState(1);
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
+  const workoutRequestId = useRef<string | null>(null);
 
   useEffect(() => {
     if (profile?.voiceRemindersEnabled !== false) {
@@ -66,6 +68,7 @@ function LiveExerciseContent() {
     savePending.current = true;
     setSaving(true);
     try {
+      if (!workoutRequestId.current) workoutRequestId.current = Crypto.randomUUID();
       await saveWorkout({
         title: `${exerciseName} (Guided)`,
         durationSeconds: Math.max(60, setNumber * 60),
@@ -79,7 +82,7 @@ function LiveExerciseContent() {
             })),
           },
         ],
-      });
+      }, workoutRequestId.current);
       showToast('Guided exercise logged!', 'workout');
       router.back();
     } catch (err) {
