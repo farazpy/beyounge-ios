@@ -422,16 +422,23 @@ function TrackerContent() {
               {[250, 500, 750].map((ml) => (
                 <Pressable
                   key={ml}
+                  accessibilityRole="button"
+                  accessibilityLabel={savingQuick ? 'Logging water' : `Log ${ml} millilitres of water`}
+                  accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                  disabled={savingQuick}
                   onPress={() => {
                     quickWater(ml).catch(() => {});
                   }}
                   style={[styles.presetBtn, { backgroundColor: `${SemanticMetrics.water}18`, borderColor: `${SemanticMetrics.water}45` }]}
                 >
                   <Ionicons name="water" size={16} color={SemanticMetrics.water} />
-                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12.5 }}>+{ml} ml</Text>
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12.5 }}>{savingQuick ? 'Saving…' : `+${ml} ml`}</Text>
                 </Pressable>
               ))}
               <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => setIntakeModalTab('water')}
                 style={[styles.presetBtn, { backgroundColor: colors.fill, borderColor: colors.border }]}
               >
@@ -444,27 +451,38 @@ function TrackerContent() {
           {inlineTab === 'meals' && (
             <View style={styles.quickActionWrap}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={savingQuick ? 'Logging meal' : 'Log oats and whey meal'}
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => {
                   quickFoodOrProtein('Oats & Whey Bowl [Breakfast]', 380, 28, 48, 8).catch(() => {});
                 }}
                 style={[styles.presetBtn, { backgroundColor: `${SemanticMetrics.warm}18`, borderColor: `${SemanticMetrics.warm}45` }]}
               >
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Oats + Whey (380 kcal)</Text>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{savingQuick ? 'Saving…' : 'Oats + Whey (380 kcal)'}</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={savingQuick ? 'Logging meal' : 'Log chicken bowl meal'}
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => {
                   quickFoodOrProtein('Chicken & Rice Bowl [Lunch]', 520, 42, 54, 11).catch(() => {});
                 }}
                 style={[styles.presetBtn, { backgroundColor: `${SemanticMetrics.warm}18`, borderColor: `${SemanticMetrics.warm}45` }]}
               >
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>Chicken Bowl (520 kcal)</Text>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{savingQuick ? 'Saving…' : 'Chicken Bowl (520 kcal)'}</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => setIntakeModalTab('food')}
                 style={[styles.presetBtn, { backgroundColor: Palette.secondary, borderColor: Palette.secondary }]}
               >
                 <Ionicons name="search" size={14} color="#FFF" />
-                <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>Search Food</Text>
+                <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>{savingQuick ? 'Saving…' : 'Search Food'}</Text>
               </Pressable>
             </View>
           )}
@@ -472,22 +490,33 @@ function TrackerContent() {
           {inlineTab === 'protein' && (
             <View style={styles.quickActionWrap}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={savingQuick ? 'Logging protein' : 'Log a whey protein shake'}
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => {
                   quickFoodOrProtein('Whey Protein Shake (1 Scoop) [Snack]', 130, 25, 3, 2).catch(() => {});
                 }}
                 style={[styles.presetBtn, { backgroundColor: `${Palette.secondary}1C`, borderColor: `${Palette.secondary}45` }]}
               >
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>+25g Shake</Text>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{savingQuick ? 'Saving…' : '+25g Shake'}</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={savingQuick ? 'Logging protein' : 'Log lean protein'}
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => {
                   quickFoodOrProtein('Paneer / Chicken Breast (150g)', 250, 32, 4, 10).catch(() => {});
                 }}
                 style={[styles.presetBtn, { backgroundColor: `${Palette.secondary}1C`, borderColor: `${Palette.secondary}45` }]}
               >
-                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>+32g Lean</Text>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{savingQuick ? 'Saving…' : '+32g Lean'}</Text>
               </Pressable>
               <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => setIntakeModalTab('protein')}
                 style={[styles.presetBtn, { backgroundColor: colors.fill, borderColor: colors.border }]}
               >
@@ -505,16 +534,23 @@ function TrackerContent() {
               {[1500, 3000, 5000].map((s) => (
                 <Pressable
                   key={s}
+                  accessibilityRole="button"
+                  accessibilityLabel={savingQuick ? 'Logging steps' : `Add ${s.toLocaleString()} steps`}
+                  accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                  disabled={savingQuick}
                   onPress={() => {
                     quickSteps(s).catch(() => {});
                   }}
                   style={[styles.presetBtn, { backgroundColor: `${SemanticMetrics.steps}18`, borderColor: `${SemanticMetrics.steps}45` }]}
                 >
                   <Ionicons name="walk" size={15} color={SemanticMetrics.steps} />
-                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>+{s.toLocaleString()}</Text>
+                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{savingQuick ? 'Saving…' : `+${s.toLocaleString()}`}</Text>
                 </Pressable>
               ))}
               <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: savingQuick, busy: savingQuick }}
+                disabled={savingQuick}
                 onPress={() => setIntakeModalTab('steps')}
                 style={[styles.presetBtn, { backgroundColor: colors.fill, borderColor: colors.border }]}
               >

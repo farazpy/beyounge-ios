@@ -40,6 +40,8 @@ function ChatThreadContent({ uid }: { uid?: string }) {
   const router = useRouter();
 
   const [partner, setPartner] = useState<UserProfile | null>(null);
+  const [partnerLoading, setPartnerLoading] = useState(true);
+  const [partnerError, setPartnerError] = useState(false);
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [isMuted, setIsMuted] = useState(false);
   const [isFlagged, setIsFlagged] = useState(false);
@@ -56,6 +58,7 @@ function ChatThreadContent({ uid }: { uid?: string }) {
   const olderPending = useRef(false);
   const olderLoaded = useRef(false);
   const threadRequest = useRef(0);
+  const partnerRequest = useRef(0);
   const threadLoading = useRef(false);
   const sendPending = useRef(false);
   const sendAttempt = useRef<{ id: string; content: string; media: string } | null>(null);
@@ -115,6 +118,26 @@ function ChatThreadContent({ uid }: { uid?: string }) {
     }
   }, [uid]);
 
+  const loadPartner = useCallback(async () => {
+    const request = ++partnerRequest.current;
+    if (!uid) {
+      setPartnerError(true);
+      setPartnerLoading(false);
+      return;
+    }
+    setPartnerLoading(true);
+    try {
+      const result = await withReadTimeout(LiveApi.getPublicUserProfile(uid));
+      if (request !== partnerRequest.current) return;
+      setPartner(result.profile);
+      setPartnerError(false);
+    } catch {
+      if (request === partnerRequest.current) setPartnerError(true);
+    } finally {
+      if (request === partnerRequest.current) setPartnerLoading(false);
+    }
+  }, [uid]);
+
   const loadOlder = async () => {
     if (!uid || !hasOlder || olderPending.current || messages.length === 0) return;
     const first = messages[0];
@@ -137,13 +160,11 @@ function ChatThreadContent({ uid }: { uid?: string }) {
   };
 
   useEffect(() => {
-    if (!uid) return;
-    let active = true;
-    withReadTimeout(LiveApi.getPublicUserProfile(uid))
-      .then((res) => { if (active) setPartner(res.profile); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [uid]);
+    // Profile loading and error state are owned by this async request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadPartner();
+    return () => { partnerRequest.current += 1; };
+  }, [loadPartner]);
 
   useFocusEffect(useCallback(() => {
     if (!uid) return;
@@ -212,7 +233,7 @@ function ChatThreadContent({ uid }: { uid?: string }) {
             <Ionicons name="chevron-back" size={24} color={colors.text} />
           </Pressable>
           <Text numberOfLines={1} style={[styles.topTitle, { color: colors.text }]}>
-            {partner?.displayName || partner?.username || 'Direct Message'}
+            {partner?.displayName || partner?.username || (partnerLoading ? 'Loading conversation…' : partnerError ? 'Unknown user' : 'Direct Message')}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Pressable
@@ -277,7 +298,8 @@ function ChatThreadContent({ uid }: { uid?: string }) {
           }}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.list}
-          ListHeaderComponent={threadError || hasOlder ? <View>
+          ListHeaderComponent={partnerError || threadError || hasOlder ? <View>
+            {partnerError ? <Pressable accessibilityRole="button" accessibilityLabel="Retry loading conversation profile" onPress={() => { void loadPartner(); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>Could not load the conversation profile. Tap to retry.</Text></Pressable> : null}
             {threadError ? <Pressable accessibilityRole="button" onPress={() => { void loadThread(); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>Could not refresh messages. Tap to retry.</Text></Pressable> : null}
             {hasOlder ? <Pressable accessibilityRole="button" accessibilityState={{ disabled: loadingOlder, busy: loadingOlder }} disabled={loadingOlder} onPress={() => { void loadOlder(); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: Palette.purple }}>{loadingOlder ? 'Loading older messages…' : 'Load older messages'}</Text></Pressable> : null}
           </View> : undefined}
