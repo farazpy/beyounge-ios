@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../src/theme/ThemeContext';
+import { useAuth } from '../src/state/AuthContext';
 import { useFitness } from '../src/state/FitnessContext';
 import { useToast } from '../src/state/ToastContext';
 import { LiveApi } from '../src/services/apiClient';
@@ -11,6 +12,11 @@ import { Palette, SemanticMetrics } from '../src/theme/colors';
 import { GlassCard } from '../src/components/GlassCard';
 
 export default function WorkoutHistoryReportScreen() {
+  const { user } = useAuth();
+  return <WorkoutHistoryContent key={user?.uid || 'signed-out'} />;
+}
+
+function WorkoutHistoryContent() {
   const { colors } = useTheme();
   const { workouts, refreshAll, errorMessage, isRefreshing } = useFitness();
   const { showToast } = useToast();

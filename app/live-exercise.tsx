@@ -16,6 +16,12 @@ import { PrimaryButton } from '../src/components/PrimaryButton';
  */
 export default function LiveExerciseScreen() {
   const params = useLocalSearchParams<{ name?: string; category?: string }>();
+  const { user } = useAuth();
+  return <LiveExerciseContent key={`${user?.uid || 'signed-out'}:${params.name || 'guided'}:${params.category || 'strength'}`} />;
+}
+
+function LiveExerciseContent() {
+  const params = useLocalSearchParams<{ name?: string; category?: string }>();
   const { profile } = useAuth();
   const { saveWorkout } = useFitness();
   const { showToast } = useToast();
